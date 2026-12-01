@@ -11,16 +11,16 @@ Claude Code, Cursor and GitHub Copilot when to call them.
 
 ## Status
 
-Early development. Speech works on Windows and Linux; dictation and the MCP
-server are next.
+Early development. Speech and dictation work on Windows and Linux; the MCP
+server is next.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
 | M0 | Scaffold, core primitives, CI | done |
 | M1 | `speak` / `stop` / `voices` / `doctor` / `config` | done |
-| M2 | `dictate` on Linux (whisper.cpp) | next |
-| M3 | Windows capture and dictation parity | planned |
-| M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | planned |
+| M2 | `dictate` with whisper.cpp, models, clipboard | done |
+| M3 | Windows capture (DirectShow) parity | done |
+| M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | next |
 | M5 | `setup` + skills for Claude Code, Cursor, Copilot | planned |
 | M6 | npm release | planned |
 
@@ -34,6 +34,9 @@ node dist/cli.js doctor          # what is installed, what is missing
 node dist/cli.js voices          # voices for your language
 node dist/cli.js speak --text "Hola, esto es una prueba."
 node dist/cli.js stop            # interrupt from another terminal
+
+node dist/cli.js models download # whisper.cpp + model, ~65 MB, once
+node dist/cli.js dictate         # press Enter to stop, or wait for silence
 ```
 
 Read a file or a pipe:
@@ -48,12 +51,15 @@ cat respuesta.md | node dist/cli.js speak --stdin
 | Command | What it does |
 | --- | --- |
 | `speak --text/--file/--stdin` | Clean the Markdown and read it aloud |
+| `dictate` | Record, transcribe with whisper.cpp, optionally copy |
 | `stop` | Kill the active playback (works across processes) |
 | `voices [--language es]` | List installed voices, default marked with `*` |
-| `doctor [--fix] [--json]` | Check tools, paths and config; `--fix` offers installs |
+| `models [list\|download [id]]` | Manage the whisper.cpp binary and models |
+| `doctor [--fix] [--json]` | Check tools, paths, models and config |
 | `config get` / `set` / `path` | Inspect or change voice, rate, language, `skipCode` |
 
 Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
+`--model base-q5_1`, `--max-seconds 60`, `--copy`, `--no-download`,
 `--no-skip-code`, `--wait`, `--json`.
 
 ## Requirements
@@ -76,6 +82,18 @@ Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
 - **Windows**: the player is spawned with `DETACHED_PROCESS`. Without it the
   child shares the parent console and dies the moment `speak` exits, which
   makes `stop` impossible. Found the hard way.
+- **Dictation**: whisper.cpp is pinned to a release and every download is
+  verified against a sha256 from the Hugging Face index. Transfers resume from
+  `<file>.part`, so a dropped connection does not restart 57 MB.
+- **Endpointing**: `silencedetect` ends the utterance, but only after speech
+  was detected once. A leading silence must not cut the user off before they
+  start talking.
+- **Windows capture** uses the DirectShow *alternative name*
+  (`@device_cm_...\wave_...`), not the friendly name: on a Spanish Windows the
+  friendly name is localized and parsing it is a bug waiting to happen.
+- `VOICE_AGENT_INPUT=<file.wav>` feeds a file instead of the microphone (in
+  real time) and `VOICE_AGENT_PLAYER` replaces the audio player. Both exist for
+  tests and headless machines.
 - **Windows**: PowerShell scripts are written as UTF-8 **with BOM** and force
   `[Console]::OutputEncoding = UTF8`. Without that, PowerShell 5.1 reads
   accents as ANSI and returns stdout as CP850 (`ñ` becomes `0xA4`).

@@ -8,6 +8,8 @@ export interface Io {
   isTTY: boolean
   readStdin(): Promise<string>
   confirm(question: string): Promise<boolean>
+  /** Resolves when the user presses Enter. Only meaningful on a TTY. */
+  waitForEnter(): Promise<void>
 }
 
 export function processIo(): Io {
@@ -22,6 +24,14 @@ export function processIo(): Io {
       try {
         const answer = await rl.question(question)
         return /^y(es)?$/i.test(answer.trim())
+      } finally {
+        rl.close()
+      }
+    },
+    waitForEnter: async () => {
+      const rl = createInterface({ input: process.stdin, output: process.stdout })
+      try {
+        await new Promise<void>((resolve) => rl.once("line", () => resolve()))
       } finally {
         rl.close()
       }

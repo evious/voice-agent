@@ -111,7 +111,11 @@ export function parseSapiVoices(raw: string): Voice[] {
  * them as ANSI and mangles accents), and stdout must be forced to UTF-8 or it
  * arrives as CP850 and `ñ` becomes 0xA4.
  */
-async function runScript(paths: AppPaths, script: string, args: string[]): Promise<string> {
+export async function runPowerShell(
+  paths: AppPaths,
+  script: string,
+  args: string[],
+): Promise<string> {
   await ensureDir(paths.tempDir).catch(() => {})
   const file = path.join(paths.tempDir, `va-${randomUUID()}.ps1`)
 
@@ -157,7 +161,7 @@ async function listVoices(paths: AppPaths): Promise<Voice[]> {
     })
   }
 
-  const voices = parseSapiVoices(await runScript(paths, VOICES_SCRIPT, []))
+  const voices = parseSapiVoices(await runPowerShell(paths, VOICES_SCRIPT, []))
   if (voices.length === 0) {
     throw new VoiceError({
       code: "NO_VOICES",
@@ -183,7 +187,7 @@ async function synthesize(paths: AppPaths, options: SynthOptions): Promise<Synth
   if (options.voice) args.push("-VoiceName", options.voice.id)
 
   try {
-    await runScript(paths, SYNTH_SCRIPT, args)
+    await runPowerShell(paths, SYNTH_SCRIPT, args)
   } finally {
     await rm(textFile, { force: true }).catch(() => {})
   }
@@ -223,7 +227,7 @@ export function createPlatform(paths: AppPaths): PlatformAdapter {
     speech,
     player,
     locale: async () => {
-      const raw = (await runScript(paths, LOCALE_SCRIPT, [])).trim()
+      const raw = (await runPowerShell(paths, LOCALE_SCRIPT, [])).trim()
       return raw.length > 0 ? raw : undefined
     },
   }

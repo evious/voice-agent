@@ -96,7 +96,6 @@ function platformSpecs(): ToolSpec[] {
       { name: "ffmpeg", required: true, versionArgs: ["-version"], hint: "winget install Gyan.FFmpeg" },
       { name: "powershell", required: true, versionArgs: ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()"], hint: "Included with Windows" },
       { name: "ffplay", required: false, hint: "Ships with ffmpeg" },
-      { name: "whisper-cli", required: false, hint: "Downloaded by `voice-agent models` (M2)" },
     ]
   }
 
@@ -104,7 +103,6 @@ function platformSpecs(): ToolSpec[] {
     { name: "ffmpeg", required: true, versionArgs: ["-version"], hint: "sudo apt install ffmpeg" },
     { name: "espeak-ng", required: true, versionArgs: ["--version"], hint: "sudo apt install espeak-ng" },
     { name: "ffplay", required: false, hint: "Ships with ffmpeg" },
-    { name: "whisper-cli", required: false, hint: "Downloaded by `voice-agent models` (M2)" },
     { name: "wl-copy", required: false, hint: "sudo apt install wl-clipboard" },
     { name: "xclip", required: false, hint: "sudo apt install xclip" },
   ]

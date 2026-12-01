@@ -1,4 +1,5 @@
 import { collectTools, type ToolReport } from "../core/deps.js"
+import { binaryPath, isFileOfSize, modelById, modelPath, DEFAULT_MODEL_ID } from "../core/models.js"
 import { execInteractive } from "../core/exec.js"
 import { appPaths, type AppPaths } from "../core/paths.js"
 import { stat } from "node:fs/promises"
@@ -10,6 +11,14 @@ export interface DoctorOptions {
   yes: boolean
 }
 
+interface DictationReport {
+  binary: string
+  binaryInstalled: boolean
+  model: string
+  modelInstalled: boolean
+  modelPath: string
+}
+
 interface DoctorReport {
   ok: boolean
   version: string
@@ -19,6 +28,7 @@ interface DoctorReport {
   paths: AppPaths
   configExists: boolean
   tools: ToolReport[]
+  dictation: DictationReport
 }
 
 export async function runDoctor(
@@ -39,6 +49,15 @@ export async function runDoctor(
 
   const configExists = await exists(paths.configFile)
   const missing = tools.filter((tool) => tool.required && !tool.found)
+  const modelSpec = modelById(DEFAULT_MODEL_ID)
+  const dictation: DictationReport = {
+    binary: binaryPath(paths),
+    binaryInstalled: await exists(binaryPath(paths)),
+    model: modelSpec.id,
+    modelInstalled: await isFileOfSize(modelPath(paths, modelSpec.id), modelSpec.bytes),
+    modelPath: modelPath(paths, modelSpec.id),
+  }
+
   const report: DoctorReport = {
     ok: missing.length === 0,
     version,
@@ -48,6 +67,7 @@ export async function runDoctor(
     paths,
     configExists,
     tools,
+    dictation,
   }
 
   if (options.json) {
@@ -73,6 +93,18 @@ export async function runDoctor(
   }
   lines.push("")
   lines.push("  * = required on this platform")
+
+  lines.push("")
+  lines.push("dictation")
+  lines.push(
+    `  ${dictation.binaryInstalled ? "ok     " : "MISSING"} whisper-cli  ${dictation.binary}`,
+  )
+  lines.push(
+    `  ${dictation.modelInstalled ? "ok     " : "MISSING"} ${dictation.model.padEnd(12)} ${dictation.modelPath}`,
+  )
+  if (!dictation.binaryInstalled || !dictation.modelInstalled) {
+    lines.push("          fix: voice-agent models download")
+  }
 
   if (missing.length > 0) {
     lines.push("")

@@ -5,7 +5,9 @@ import process from "node:process"
 import { processIo } from "./cli/io.js"
 import { parseArgs, hasFlag } from "./cli/args.js"
 import { runConfig } from "./cli/config.js"
+import { runDictate } from "./cli/dictate.js"
 import { runDoctor } from "./cli/doctor.js"
+import { runModels } from "./cli/models.js"
 import { runSpeak, runStop, runVoices } from "./cli/speech.js"
 import { formatVoiceError, isVoiceError } from "./core/errors.js"
 
@@ -21,6 +23,10 @@ Speech:
   stop                        Stop the active playback
   voices [--language es]      List installed voices
 
+Dictation:
+  dictate                     Record and transcribe (press Enter to stop)
+  models [list|download [id]] Manage whisper.cpp and its models
+
 Setup:
   doctor [--fix] [--json]     Check platform, paths and external tools
   config get                  Print the effective configuration
@@ -31,6 +37,10 @@ Options:
   --voice <id>                Voice id from \`voice-agent voices\`
   --engine system             Speech engine (piper/edge arrive later)
   --rate <n>                  Speed, 0.5 to 2 (default 1)
+  --model <id>                Dictation model (default base-q5_1)
+  --max-seconds <n>           Dictation limit (default 60)
+  --copy / --no-copy          Copy dictation to the clipboard
+  --no-download               Never download models or binaries
   --no-skip-code              Read code blocks too
   --wait                      Block until playback finishes
   --json                      Machine-readable output
@@ -80,6 +90,10 @@ async function main(argv: string[]): Promise<number> {
       )
     case "speak":
       return await runSpeak(args, io)
+    case "dictate":
+      return await runDictate(args, io)
+    case "models":
+      return await runModels(args, io)
     case "stop":
       return await runStop(args, io)
     case "voices":
