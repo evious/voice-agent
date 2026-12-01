@@ -39,6 +39,10 @@ server is next.
   works in a noisy room.
 - **$(unmute) Leer** — read the last Copilot answer (falls back to the
   selection) with piper.
+- **$(settings-gear)** — a settings panel with two tabs: the shared config
+  (language, engine, voice, rate, asr, model, silence, insert) and the status
+  of the installed engines. It reads and writes the same `config.json` as the
+  CLI.
 
 Label language follows the editor: Spanish and English. On first use it asks
 before downloading the engine (whisper ~65 MB or Nemotron ~750 MB) and piper
