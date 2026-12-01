@@ -117,7 +117,7 @@ export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
   finishProgress()
 
   if (cli) {
-    const result = await installExtension(vsix, cli)
+    const result = await installExtension(vsix, cli, paths)
     if (!result.ok) {
       io.err(`warning: the extension installer failed (${result.output.slice(-300)})\n`)
       io.out(`install it manually: code --install-extension "${vsix}"\n`)

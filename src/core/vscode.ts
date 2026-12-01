@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises"
 import path from "node:path"
 
 import { commandExists, exec } from "./exec.js"
+import type { AppPaths } from "./paths.js"
 
 /**
  * The VS Code extension is versioned separately from the CLI and published as
@@ -84,21 +85,37 @@ export interface InstallExtensionResult {
 }
 
 /**
- * `code --install-extension <vsix> --force`. On Windows the CLI is a batch
- * file, so it goes through cmd.exe with a single fully quoted command line.
+ * `code --install-extension <vsix> --force`.
+ *
+ * On Windows the CLI is a batch file, and driving it through cmd.exe is a
+ * quoting minefield (`cmd /c "..."` strips quotes and refuses UNC working
+ * directories). PowerShell with an argument array avoids both problems.
  */
 export async function installExtension(
   vsix: string,
   cli: string[],
+  paths: AppPaths,
 ): Promise<InstallExtensionResult> {
   const [command, ...prefix] = cli
   if (!command) throw new Error("empty code CLI")
 
   if (command.toLowerCase() === "cmd.exe") {
     const batch = prefix[prefix.length - 1] ?? "code.cmd"
-    const line = `"${batch}" --install-extension "${vsix}" --force`
-    const result = await exec(command, [...prefix.slice(0, -1), line], { timeoutMs: 120_000 })
-    return { ok: result.code === 0, cli: batch, output: `${result.stdout}${result.stderr}`.trim() }
+    const { runPowerShell } = await import("../platforms/windows.js")
+    try {
+      const output = await runPowerShell(
+        paths,
+        "param($Cli, $Vsix)\n& $Cli --install-extension $Vsix --force | Out-String\n",
+        [batch, vsix],
+      )
+      return { ok: true, cli: batch, output: output.trim() }
+    } catch (error) {
+      return {
+        ok: false,
+        cli: batch,
+        output: error instanceof Error ? error.message : String(error),
+      }
+    }
   }
 
   const result = await exec(command, [...prefix, "--install-extension", vsix, "--force"], {
