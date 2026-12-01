@@ -9,6 +9,7 @@ import { runDictate } from "./cli/dictate.js"
 import { runDoctor } from "./cli/doctor.js"
 import { runMenu } from "./cli/menu.js"
 import { runModels } from "./cli/models.js"
+import { runSetup } from "./cli/setup.js"
 import { runSpeak, runStop, runVoices } from "./cli/speech.js"
 import { formatVoiceError, isVoiceError } from "./core/errors.js"
 
@@ -30,6 +31,7 @@ Dictation:
   voices install [id]         Download the piper binary and a neural voice
 
 Setup:
+  setup vscode                Download engines + voice and install the extension
   doctor [--fix] [--json]     Check platform, paths and external tools
   menu                        Change language, engine, voice, model, rate
   config get                  Print the effective configuration
@@ -103,6 +105,8 @@ async function main(argv: string[]): Promise<number> {
       return await runModels(args, io)
     case "menu":
       return await runMenu(args, io)
+    case "setup":
+      return await runSetup(args, io)
     case "stop":
       return await runStop(args, io)
     case "voices":
