@@ -37,7 +37,8 @@ jobs:
           cd transcribe.cpp
           cmake -B build -DCMAKE_BUILD_TYPE=Release \
             -DTRANSCRIBE_BUILD_TESTS=OFF \
-            -DTRANSCRIBE_BUILD_EXAMPLES=ON
+            -DTRANSCRIBE_BUILD_EXAMPLES=ON \
+            -DGGML_NATIVE=OFF
           cmake --build build -j"$(nproc)"
           test -x build/bin/transcribe-cli
 
@@ -65,7 +66,8 @@ jobs:
           cd transcribe.cpp
           cmake -B build -DCMAKE_BUILD_TYPE=Release \
             -DTRANSCRIBE_BUILD_TESTS=OFF \
-            -DTRANSCRIBE_BUILD_EXAMPLES=ON
+            -DTRANSCRIBE_BUILD_EXAMPLES=ON \
+            -DGGML_NATIVE=OFF
           cmake --build build -j"$(nproc)"
           test -x build/bin/transcribe-cli
 
@@ -93,6 +95,7 @@ jobs:
           cmake -B build -DCMAKE_BUILD_TYPE=Release \
             -DTRANSCRIBE_BUILD_TESTS=OFF \
             -DTRANSCRIBE_BUILD_EXAMPLES=ON \
+            -DGGML_NATIVE=OFF \
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build build --config Release -j 4
           ls build/bin
