@@ -149,3 +149,8 @@ export {
   clipboardTool,
   type ClipboardResult,
 } from "./clipboard.js"
+
+export {
+  latestCopilotAnswer,
+  parseTranscript,
+} from "./transcript.js"

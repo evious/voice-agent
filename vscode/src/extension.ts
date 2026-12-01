@@ -12,13 +12,17 @@ import { detectCaptureSource, startRecording, type Recorder, type RecordResult }
 import { speakText } from "../../src/core/speech.js"
 import type { AppPaths } from "../../src/core/paths.js"
 import { transcribeAudio } from "../../src/core/transcribe.js"
+import { latestCopilotAnswer } from "../../src/core/transcript.js"
 
 let recorder: Recorder | undefined
 let dictateItem: vscode.StatusBarItem
 let readItem: vscode.StatusBarItem
 let speaking = false
+let extensionContext: vscode.ExtensionContext | undefined
 
 export function activate(context: vscode.ExtensionContext): void {
+  extensionContext = context
+
   dictateItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100)
   dictateItem.command = "voiceAgent.dictate"
   setIdle()
@@ -212,10 +216,30 @@ async function stopSpeaking(): Promise<void> {
 }
 
 /**
- * `workbench.action.chat.copyFinalResponse` is the only way to reach the last
- * answer; the clipboard is saved and restored so we do not steal it.
+ * The last answer, from Copilot's own transcript.
+ *
+ * `workbench.action.chat.copyFinalResponse` only works when a response is
+ * focused, which is why the first version failed. Copilot writes every turn to
+ * `<User>/workspaceStorage/<hash>/GitHub.copilot-chat/transcripts/*.jsonl`, so
+ * the newest one is read directly; the command and the selection remain as
+ * fallbacks because the format is internal.
  */
 async function lastChatResponse(): Promise<string | undefined> {
+  const context = extensionContext
+  if (context) {
+    // .../User/globalStorage/evious.voice-agent -> .../User
+    const userDir = path.dirname(path.dirname(context.globalStorageUri.fsPath))
+    const fromTranscript = await latestCopilotAnswer(userDir)
+    if (fromTranscript) return fromTranscript
+  }
+
+  const copied = await copyFinalResponse()
+  if (copied) return copied
+
+  return undefined
+}
+
+async function copyFinalResponse(): Promise<string | undefined> {
   const saved = await vscode.env.clipboard.readText()
 
   try {
