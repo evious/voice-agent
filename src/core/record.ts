@@ -19,10 +19,15 @@ export interface RecordOptions {
   /** ffmpeg input format. `pulse` and `alsa` use the default device. */
   backend?: string
   device?: string
-  /** Stop when nobody speaks for this long. */
-  noSpeechTimeoutMs?: number
-  /** Silence that ends the utterance, in milliseconds. */
+  /**
+   * Silence that ends the utterance, in milliseconds. `0` disables endpointing
+   * entirely: the caller decides when to stop (push-to-talk, buttons).
+   */
   silenceMs?: number
+  /** Stop when nobody speaks for this long (only with endpointing). */
+  noSpeechTimeoutMs?: number
+  /** Called when ffmpeg has actually opened the device. */
+  onStarted?: () => void
 }
 
 export interface Recorder {
@@ -44,9 +49,15 @@ export type SilenceEvent = "speech" | "silence"
  */
 export class SilenceTracker {
   private spoken = false
+  private silent = false
 
   get hasSpeech(): boolean {
     return this.spoken
+  }
+
+  /** True once any silence was reported, including the leading one. */
+  get everSilent(): boolean {
+    return this.silent
   }
 
   feed(line: string): SilenceEvent | undefined {
@@ -54,7 +65,10 @@ export class SilenceTracker {
       this.spoken = true
       return "speech"
     }
-    if (SILENCE_START.test(line) && this.spoken) return "silence"
+    if (SILENCE_START.test(line)) {
+      this.silent = true
+      if (this.spoken) return "silence"
+    }
     return undefined
   }
 }
@@ -159,11 +173,12 @@ export async function detectCaptureSource(): Promise<CaptureSource> {
  */
 export function startRecording(options: RecordOptions): Recorder {
   const maxSeconds = options.maxSeconds ?? 60
-  const silenceMs = options.silenceMs ?? 1_000
+  const silenceMs = options.silenceMs ?? 1_500
   const noSpeechTimeoutMs = options.noSpeechTimeoutMs ?? 5_000
   const backend = options.backend ?? "pulse"
   const device = options.device ?? "default"
   const startedAt = Date.now()
+  const useEndpointing = silenceMs > 0
 
   const args = [
     "-hide_banner",
@@ -180,8 +195,9 @@ export function startRecording(options: RecordOptions): Recorder {
     "1",
     "-c:a",
     "pcm_s16le",
-    "-af",
-    `silencedetect=noise=-35dB:d=${(silenceMs / 1000).toFixed(2)}`,
+    ...(useEndpointing
+      ? ["-af", `silencedetect=noise=-35dB:d=${(silenceMs / 1000).toFixed(2)}`]
+      : []),
     "-t",
     String(maxSeconds),
     "-y",
@@ -195,6 +211,7 @@ export function startRecording(options: RecordOptions): Recorder {
   let reason: RecordReason = "max"
   let killTimer: NodeJS.Timeout | undefined
   let noSpeechTimer: NodeJS.Timeout | undefined
+  let probeTimer: NodeJS.Timeout | undefined
 
   let resolveDone: (result: RecordResult) => void = () => {}
   let rejectDone: (error: unknown) => void = () => {}
@@ -209,6 +226,7 @@ export function startRecording(options: RecordOptions): Recorder {
     settled = true
     if (killTimer) clearTimeout(killTimer)
     if (noSpeechTimer) clearTimeout(noSpeechTimer)
+    if (probeTimer) clearTimeout(probeTimer)
 
     try {
       // Graceful: ffmpeg rewrites the WAV header on 'q'.
@@ -242,25 +260,48 @@ export function startRecording(options: RecordOptions): Recorder {
 
   child.stderr?.setEncoding("utf8")
   const tracker = new SilenceTracker()
+  let announced = false
+
   child.stderr?.on("data", (chunk: string) => {
+    if (!announced) {
+      announced = true
+      // The device is open: this is when the user can start talking.
+      options.onStarted?.()
+    }
+
     for (const line of chunk.split(/\r?\n/)) {
       const event = tracker.feed(line)
       if (event === "speech") {
         hadSpeech = true
         if (noSpeechTimer) clearTimeout(noSpeechTimer)
+        if (probeTimer) clearTimeout(probeTimer)
       } else if (event === "silence") {
         finalize("silence")
       }
     }
   })
 
-  noSpeechTimer = setTimeout(() => {
-    if (!hadSpeech) finalize("max")
-  }, noSpeechTimeoutMs)
+  if (useEndpointing) {
+    noSpeechTimer = setTimeout(() => {
+      if (!hadSpeech) finalize("max")
+    }, noSpeechTimeoutMs)
+
+    // If the input never reported silence, it has been making sound since the
+    // first moment: the user started talking immediately. Without this, the
+    // "nobody spoke" timer cuts the recording at 5 s (reported bug).
+    probeTimer = setTimeout(() => {
+      if (settled || hadSpeech) return
+      if (!tracker.everSilent) {
+        hadSpeech = true
+        if (noSpeechTimer) clearTimeout(noSpeechTimer)
+      }
+    }, silenceMs + 750)
+  }
 
   child.on("close", (code) => {
     if (killTimer) clearTimeout(killTimer)
     if (noSpeechTimer) clearTimeout(noSpeechTimer)
+    if (probeTimer) clearTimeout(probeTimer)
 
     const durationMs = Date.now() - startedAt
     void (async () => {

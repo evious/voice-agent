@@ -24,8 +24,32 @@ server is next.
 | M4.1 | Configurable dictation model | done |
 | M5 | piper neural voice (offline) | done |
 | M6 | `menu` + config tools in MCP | done |
-| M7 | `setup` + skills for Claude Code, Cursor, Copilot | next |
-| M8 | npm release | planned |
+| M7 | VS Code extension (status bar) | built, needs field validation |
+| M8 | `setup` + skills for Claude Code, Cursor, Copilot | next |
+| M9 | npm release | planned |
+
+## VS Code extension
+
+`vscode/` builds a small extension with two status-bar buttons:
+
+- **$(mic) Dictar** — start recording; click again to stop and transcribe.
+  No silence detection: you decide when it ends, which is the only thing that
+  works in a noisy room.
+- **$(unmute) Leer** — read the last Copilot answer (falls back to the
+  selection) with piper.
+
+Dictated text goes where `voiceAgent.insert` says: `chat` (default), `editor`
+or `clipboard`. In `chat` mode it focuses the chat input and pastes, so it
+does not overwrite what you already typed.
+
+```bash
+cd vscode
+npm install
+npm run package        # -> voice-agent-0.1.0.vsix
+```
+
+Then install the `.vsix` from the Extensions view (⋯ → Install from VSIX) or
+with `code --install-extension voice-agent-0.1.0.vsix`.
 
 ## Quick start
 
@@ -147,6 +171,10 @@ WSLg; on Windows it is DirectShow.
   kept. Without that patch piper aborts with "Phonemes must be one codepoint".
 - **`engine: auto`** means "piper if installed, otherwise the system voice",
   so installing a voice is all it takes to upgrade read-aloud.
+- **Recording has two modes**: silence endpointing (for the MCP tool, where
+  nobody can press a button) and push-to-talk (`silenceMs: 0`, used by the
+  extension). Endpointing assumes speech when the microphone never reported
+  silence, otherwise a recording that starts mid-sentence was cut at 5 s.
 - `VOICE_AGENT_INPUT=<file.wav>` feeds a file instead of the microphone (in
   real time) and `VOICE_AGENT_PLAYER` replaces the audio player. Both exist for
   tests and headless machines.

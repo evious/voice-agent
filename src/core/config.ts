@@ -20,6 +20,8 @@ export const ConfigSchema = z.object({
   rate: z.number().min(0.5).max(2).default(1),
   /** Skip fenced code blocks when reading aloud. */
   skipCode: z.boolean().default(true),
+  /** Silence that ends the utterance; `0` disables endpointing. */
+  silenceMs: z.number().int().min(0).max(5_000).default(1_500),
   /** Dictation recording limit. */
   maxSeconds: z.number().int().min(5).max(300).default(60),
   /** What to do with dictated text: copy to the clipboard or nothing. */

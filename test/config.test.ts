@@ -36,6 +36,7 @@ describe("defaults", () => {
       model: "base-q5_1",
       rate: 1,
       skipCode: true,
+      silenceMs: 1_500,
       maxSeconds: 60,
       insert: "copy",
     })

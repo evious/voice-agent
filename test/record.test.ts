@@ -36,6 +36,21 @@ describe("SilenceTracker", () => {
     expect(tracker.feed("")).toBeUndefined()
     expect(tracker.hasSpeech).toBe(false)
   })
+
+  it("records whether any silence was ever reported", () => {
+    const quiet = new SilenceTracker()
+    expect(quiet.everSilent).toBe(false)
+    quiet.feed("silence_start: 0")
+    expect(quiet.everSilent).toBe(true)
+  })
+
+  it("treats continuous sound (no silence line) as speech in progress", () => {
+    const talking = new SilenceTracker()
+    talking.feed("size=      31KiB time=00:00:01.50 bitrate= 170.2kbits/s")
+    // No silencedetect line: the microphone never went quiet, so the recorder
+    // must assume the user started talking immediately.
+    expect(talking.everSilent).toBe(false)
+  })
 })
 
 describe("isSilenceLine", () => {

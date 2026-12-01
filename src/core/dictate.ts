@@ -80,6 +80,7 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
     maxSeconds,
     backend: source.backend,
     device: source.device,
+    silenceMs: config.silenceMs,
   })
 
   options.onRecordingStart?.()

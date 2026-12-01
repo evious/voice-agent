@@ -1,0 +1,64 @@
+{
+  "name": "voice-agent",
+  "displayName": "Voice Agent",
+  "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
+  "version": "0.1.0",
+  "publisher": "evious",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      {
+        "command": "voiceAgent.dictate",
+        "title": "Dictate",
+        "category": "Voice Agent",
+        "icon": "$(mic)"
+      },
+      {
+        "command": "voiceAgent.read",
+        "title": "Read last answer aloud",
+        "category": "Voice Agent",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "voiceAgent.stop",
+        "title": "Stop speaking",
+        "category": "Voice Agent",
+        "icon": "$(stop)"
+      }
+    ],
+    "configuration": {
+      "title": "Voice Agent",
+      "properties": {
+        "voiceAgent.insert": {
+          "type": "string",
+          "enum": ["chat", "editor", "clipboard"],
+          "enumDescriptions": [
+            "Paste into the Copilot chat input (keeps what you already typed).",
+            "Insert at the cursor of the active editor.",
+            "Only copy to the clipboard."
+          ],
+          "default": "chat",
+          "description": "Where dictated text goes."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}
