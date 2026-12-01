@@ -11,9 +11,9 @@ import {
 
 describe("extension release", () => {
   it("points at the vscode-v* release", () => {
-    expect(VSIX_URL).toContain("/releases/download/vscode-v0.3.1/")
+    expect(VSIX_URL).toContain("/releases/download/vscode-v0.3.2/")
     expect(VSIX_URL.endsWith(VSIX_FILE)).toBe(true)
-    expect(VSIX_FILE).toBe("voice-agent-0.3.1.vsix")
+    expect(VSIX_FILE).toBe("voice-agent-0.3.2.vsix")
   })
 })
 
