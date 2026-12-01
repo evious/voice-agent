@@ -1,8 +1,8 @@
 {
   "name": "local-voice-agent",
-  "displayName": "Voice Agent",
+  "displayName": "Voice Agent Local",
   "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "publisher": "evious",
   "license": "MIT",
   "icon": "icon.png",

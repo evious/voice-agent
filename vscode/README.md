@@ -1,4 +1,4 @@
-# Voice Agent
+# Voice Agent Local
 
 Dictate into the Copilot chat and read answers aloud — locally, on your machine.
 
