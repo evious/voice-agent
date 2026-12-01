@@ -27,12 +27,15 @@ server is next.
 | M7 | VS Code extension (status bar) | built, needs field validation |
 | M8 | Automatic piper install on first use | done |
 | M9 | `setup` + skills for Claude Code, Cursor, Copilot | next |
-| M10 | VS Code Marketplace | planned |
+| M10 | VS Code Marketplace | [published](https://marketplace.visualstudio.com/items?itemName=evious.local-voice-agent) |
 | M11 | Nemotron ASR engine | done |
 
 ## VS Code extension
 
-`vscode/` builds a small extension with two status-bar buttons:
+[Install from the Marketplace](https://marketplace.visualstudio.com/items?itemName=evious.local-voice-agent)
+(`evious.local-voice-agent`), or build it from `vscode/`.
+
+Two status-bar buttons:
 
 - **$(mic) Dictar** — start recording; click again to stop and transcribe.
   No silence detection: you decide when it ends, which is the only thing that
