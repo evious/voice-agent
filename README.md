@@ -81,6 +81,7 @@ the protocol, so every log line goes to stderr.
 | `voice_stop` | Stop the active playback. Idempotent. |
 | `voice_doctor` | Report engines, voices, models and paths. |
 | `voice_config_get` / `voice_config_set` | Read or change language, engine, voice, model, rate. |
+| `voice_install` | Download a piper voice or a dictation model (verified, resumable). |
 
 Every tool answers with JSON in a text block. `voice_dictate` returns
 `empty: true` when nothing was heard: that is an answer, not a tool error, so

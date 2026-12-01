@@ -15,8 +15,9 @@ import { z } from "zod"
 import { buildDoctorReport } from "./core/doctor.js"
 import { ConfigSchema, loadConfig, saveConfig } from "./core/config.js"
 import { dictate } from "./core/dictate.js"
-import { toVoiceError } from "./core/errors.js"
-import { modelById } from "./core/models.js"
+import { VoiceError, toVoiceError } from "./core/errors.js"
+import { ensureBinary, ensureModel, modelById } from "./core/models.js"
+import { assertPiperVoiceSelectable, ensurePiper, ensurePiperVoice, piperVoiceById } from "./core/piper.js"
 import { appPaths } from "./core/paths.js"
 import { currentPlayback, stopPlayback } from "./core/playback.js"
 import { speakText } from "./core/speech.js"
@@ -259,11 +260,65 @@ server.registerTool(
       }
 
       if (typeof patch.model === "string") modelById(patch.model)
+      if (typeof patch.voice === "string") await assertPiperVoiceSelectable(paths, patch.voice)
 
       const current = await loadConfig(paths)
       const next = ConfigSchema.parse({ ...current, ...patch })
       await saveConfig(paths, next)
       return json(next)
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+server.registerTool(
+  "voice_install",
+  {
+    title: "Install voice assets",
+    description:
+      "Download a piper voice (~60 MB) or a dictation model (~57-181 MB). Files are verified against a " +
+      "pinned checksum and downloads resume, so an interrupted call is safe to retry. Use it when the user " +
+      "asks for a voice or model that is not installed yet; afterwards call voice_config_set to select it. " +
+      "This can take a minute on a slow connection.",
+    inputSchema: {
+      voice: z
+        .string()
+        .optional()
+        .describe("piper voice id, e.g. es_ES-davefx-medium or es_MX-claude-high."),
+      model: z.string().optional().describe("dictation model id, e.g. small-q5_1."),
+    },
+  },
+  async (args) => {
+    if (!args.voice && !args.model) {
+      return failure(
+        new VoiceError({
+          code: "CONFIG",
+          message: "Nothing to install.",
+          nextStep: "Pass a voice id, a model id, or both.",
+        }),
+      )
+    }
+
+    try {
+      const paths = appPaths()
+      const result: Record<string, unknown> = {}
+
+      if (args.voice) {
+        const spec = piperVoiceById(args.voice)
+        const binary = await ensurePiper(paths, { onProgress: log })
+        const files = await ensurePiperVoice(paths, spec.id, { onProgress: log })
+        result.voice = { id: spec.id, binary, model: files.model }
+      }
+
+      if (args.model) {
+        const spec = modelById(args.model)
+        const binary = await ensureBinary(paths, { onProgress: log })
+        const model = await ensureModel(paths, spec.id, { onProgress: log })
+        result.model = { id: spec.id, binary, model }
+      }
+
+      return json(result)
     } catch (error) {
       return failure(error)
     }

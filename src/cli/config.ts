@@ -4,6 +4,7 @@ import { ConfigSchema, DEFAULT_CONFIG, loadConfig, saveConfig } from "../core/co
 import { VoiceError } from "../core/errors.js"
 import { modelById } from "../core/models.js"
 import { appPaths } from "../core/paths.js"
+import { assertPiperVoiceSelectable } from "../core/piper.js"
 import { hasFlag, type ParsedArgs } from "./args.js"
 import type { Io } from "./io.js"
 
@@ -54,6 +55,10 @@ export async function runConfig(args: ParsedArgs, io: Io): Promise<number> {
 
     // Catch typos in model ids before they fail a minute later, mid-dictation.
     if (key === "model" && typeof parsed.data === "string") modelById(parsed.data)
+    // A piper voice that is not downloaded would fail at speak time.
+    if (key === "voice" && typeof parsed.data === "string") {
+      await assertPiperVoiceSelectable(paths, parsed.data)
+    }
 
     const current = await loadConfig(paths)
     const next = ConfigSchema.parse({ ...current, [key]: parsed.data })

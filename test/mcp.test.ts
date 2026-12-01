@@ -62,6 +62,7 @@ describe.skipIf(!built)("mcp server", () => {
       "voice_config_set",
       "voice_dictate",
       "voice_doctor",
+      "voice_install",
       "voice_speak",
       "voice_stop",
     ])

@@ -235,6 +235,27 @@ export async function isPiperReady(paths: AppPaths): Promise<boolean> {
   return (await installedPiperVoices(paths)).length > 0
 }
 
+/**
+ * Validate a `voice` value before saving it.
+ *
+ * Unknown ids are allowed (system voices have names like "Microsoft Helena
+ * Desktop"), but a piper id that is not downloaded would fail minutes later
+ * during `speak`, so it is rejected here with the exact command to fix it.
+ */
+export async function assertPiperVoiceSelectable(paths: AppPaths, voiceId: string): Promise<void> {
+  const spec = PIPER_VOICES.find((voice) => voice.id === voiceId)
+  if (!spec) return
+
+  if ((await fileSize(piperVoiceModelPath(paths, spec.id))) === spec.bytes) return
+
+  throw new VoiceError({
+    code: "NO_VOICES",
+    message: `The piper voice "${spec.id}" is not downloaded yet.`,
+    nextStep: `Run \`voice-agent voices install ${spec.id}\` (${(spec.bytes / 1_048_576).toFixed(0)} MB), then set it again.`,
+    details: { voice: spec.id, installCommand: `voice-agent voices install ${spec.id}` },
+  })
+}
+
 export interface PiperInstallOptions {
   onProgress?: (message: string) => void
   signal?: AbortSignal

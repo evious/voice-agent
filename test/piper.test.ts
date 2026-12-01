@@ -1,14 +1,32 @@
-import { describe, expect, it } from "vitest"
+import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, describe, expect, it } from "vitest"
 
+import { appPaths, ensureAppDirs, ensureDir, type AppPaths } from "../src/core/paths.js"
 import {
   DEFAULT_PIPER_VOICE,
   PIPER_VOICES,
+  assertPiperVoiceSelectable,
   lengthScale,
   piperBinarySpec,
   piperSampleRate,
   piperVoiceById,
+  piperVoiceModelPath,
   sanitizePiperConfig,
 } from "../src/core/piper.js"
+
+const sandboxes: string[] = []
+
+async function sandbox(): Promise<AppPaths> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "voice-agent-piper-"))
+  sandboxes.push(dir)
+  return await ensureAppDirs(appPaths({ VOICE_AGENT_HOME: dir }, process.platform))
+}
+
+afterEach(async () => {
+  await Promise.all(sandboxes.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
 
 describe("piper catalog", () => {
   it("has a default that exists", () => {
@@ -100,5 +118,37 @@ describe("rate mapping", () => {
     expect(lengthScale(0.1)).toBe(2)
     expect(lengthScale(9)).toBe(0.5)
     expect(lengthScale(Number.NaN)).toBe(1)
+  })
+})
+
+describe("assertPiperVoiceSelectable", () => {
+  it("rejects a known piper voice that has not been downloaded", async () => {
+    const paths = await sandbox()
+
+    const failure = await assertPiperVoiceSelectable(paths, "es_MX-claude-high").then(
+      () => null,
+      (error: unknown) => error as { code?: string; nextStep?: string },
+    )
+
+    expect(failure?.code).toBe("NO_VOICES")
+    expect(failure?.nextStep).toContain("voices install es_MX-claude-high")
+  })
+
+  it("accepts it once the model file is complete", async () => {
+    const paths = await sandbox()
+    const spec = piperVoiceById("es_MX-claude-high")
+    const file = piperVoiceModelPath(paths, spec.id)
+    await ensureDir(path.dirname(file))
+    await writeFile(file, "")
+    await truncate(file, spec.bytes)
+
+    await expect(assertPiperVoiceSelectable(paths, spec.id)).resolves.toBeUndefined()
+  })
+
+  it("ignores ids that are not in the piper catalog (system voices)", async () => {
+    const paths = await sandbox()
+    await expect(
+      assertPiperVoiceSelectable(paths, "Microsoft Helena Desktop"),
+    ).resolves.toBeUndefined()
   })
 })
