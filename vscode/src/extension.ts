@@ -249,15 +249,16 @@ async function insertText(text: string, s: Strings): Promise<void> {
 
   if (mode === "chat") {
     try {
-      // Open first: focusInput alone can silently no-op when the chat view is
-      // closed, and the paste then lands in the editor.
-      await vscode.commands.executeCommand("workbench.action.chat.open")
-      await vscode.commands.executeCommand("workbench.action.chat.focusInput")
-      await vscode.env.clipboard.writeText(text)
-      await vscode.commands.executeCommand("editor.action.clipboardPasteAction")
+      // `chat.open` with a query writes into the chat input directly. It does
+      // not depend on focus and can never land in the editor, unlike
+      // focusInput + paste, which silently no-ops when the chat view is closed.
+      await vscode.commands.executeCommand("workbench.action.chat.open", {
+        query: text,
+        isPartialQuery: true,
+      })
       return
-    } catch {
-      // Different builds: fall through to the clipboard.
+    } catch (error) {
+      console.error("voice-agent: workbench.action.chat.open failed", error)
     }
   }
 

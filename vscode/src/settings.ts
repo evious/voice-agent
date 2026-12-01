@@ -363,9 +363,7 @@ export function registerSettings(context: vscode.ExtensionContext): void {
           const next = ConfigSchema.parse({ ...DEFAULT_CONFIG, ...(payload.config as object) })
 
           if (typeof payload.insertTarget === "string") {
-            await vscode.workspace
-              .getConfiguration("voiceAgent")
-              .update("insert", payload.insertTarget, vscode.ConfigurationTarget.Global)
+            await updateInsertTarget(payload.insertTarget)
           }
 
           await saveConfig(paths, next)
@@ -415,8 +413,7 @@ export function registerSettings(context: vscode.ExtensionContext): void {
   context.subscriptions.push(gear)
 }
 
-async function installMissing(
-  paths: ReturnType<typeof appPaths>,
+async function installMissing(  paths: ReturnType<typeof appPaths>,
   panel: vscode.WebviewPanel | undefined,
   config: Config,
 ): Promise<void> {
@@ -446,8 +443,28 @@ async function installMissing(
   report("done ✓")
 }
 
-async function exists(file: string): Promise<boolean> {
-  try {
+/**
+ * Write `voiceAgent.insert` where it actually takes effect.
+ *
+ * Writing to Global while a workspace `settings.json` overrides the value makes
+ * the panel look like it ignores the change: it saves, re-reads the effective
+ * value and shows the old one again.
+ */
+async function updateInsertTarget(value: string): Promise<void> {
+  const configuration = vscode.workspace.getConfiguration("voiceAgent")
+  const inspected = configuration.inspect<string>("insert")
+
+  const target =
+    inspected?.workspaceFolderValue !== undefined
+      ? vscode.ConfigurationTarget.WorkspaceFolder
+      : inspected?.workspaceValue !== undefined
+        ? vscode.ConfigurationTarget.Workspace
+        : vscode.ConfigurationTarget.Global
+
+  await configuration.update("insert", value, target)
+}
+
+async function exists(file: string): Promise<boolean> {  try {
     await stat(file)
     return true
   } catch {
