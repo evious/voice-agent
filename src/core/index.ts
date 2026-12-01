@@ -92,3 +92,60 @@ export type {
   SynthResult,
   Voice,
 } from "./types.js"
+
+export {
+  buildDoctorReport,
+  type DoctorReport,
+  type DictationStatus,
+} from "./doctor.js"
+
+export {
+  speakText,
+  type SpeakOptions,
+  type SpeakOutcome,
+} from "./speech.js"
+
+export {
+  dictate,
+  type DictateOptions,
+  type DictateResult,
+} from "./dictate.js"
+
+export {
+  DEFAULT_MODEL_ID,
+  MODELS,
+  binaryPath,
+  binarySpec,
+  ensureBinary,
+  ensureModel,
+  modelById,
+  modelPath,
+  modelStatuses,
+  type ModelSpec,
+  type ModelStatus,
+} from "./models.js"
+
+export {
+  SilenceTracker,
+  detectCaptureSource,
+  parseDshowAudioDevices,
+  startRecording,
+  type CaptureSource,
+  type RecordOptions,
+  type RecordResult,
+  type Recorder,
+} from "./record.js"
+
+export {
+  cleanTranscription,
+  detectLanguage,
+  transcribeAudio,
+  type TranscribeOptions,
+  type TranscribeResult,
+} from "./transcribe.js"
+
+export {
+  copyToClipboard,
+  clipboardTool,
+  type ClipboardResult,
+} from "./clipboard.js"

@@ -33,6 +33,9 @@ Setup:
   config set <key> <value>    Change a value (voice, rate, language, ...)
   config path                 Print the config file path
 
+MCP:
+  voice-agent-mcp             MCP server over stdio (see README)
+
 Options:
   --voice <id>                Voice id from \`voice-agent voices\`
   --engine system             Speech engine (piper/edge arrive later)

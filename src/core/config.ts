@@ -84,7 +84,14 @@ export function baseLanguage(value: string): string {
 
 /** Locale from the environment, if it looks usable. */
 export function detectLocaleLanguage(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const raw = env.LC_ALL ?? env.LC_MESSAGES ?? env.LANG
+  const candidates = [
+    env.LC_ALL,
+    env.LC_MESSAGES,
+    env.LANG,
+    // gettext-style preference list: "es_ES:en"
+    env.LANGUAGE?.split(":")[0],
+  ]
+  const raw = candidates.find((value) => typeof value === "string" && value.trim().length > 0)
   if (!raw) return undefined
   const base = baseLanguage(raw)
   return /^[a-z]{2,3}$/.test(base) ? base : undefined

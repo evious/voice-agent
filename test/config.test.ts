@@ -122,6 +122,11 @@ describe("language resolution", () => {
     expect(resolveLanguage({ language: "auto" }, { LANG: "C" })).toBe("en")
     expect(detectLocaleLanguage({ LANG: "POSIX" })).toBeUndefined()
   })
+
+  it("reads gettext's LANGUAGE list as a last resort", () => {
+    expect(detectLocaleLanguage({ LANGUAGE: "es_ES:en" })).toBe("es")
+    expect(resolveLanguage({ language: "auto" }, { LANGUAGE: "pt_BR:en" })).toBe("pt")
+  })
 })
 
 describe("engine preference", () => {

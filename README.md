@@ -20,8 +20,8 @@ server is next.
 | M1 | `speak` / `stop` / `voices` / `doctor` / `config` | done |
 | M2 | `dictate` with whisper.cpp, models, clipboard | done |
 | M3 | Windows capture (DirectShow) parity | done |
-| M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | next |
-| M5 | `setup` + skills for Claude Code, Cursor, Copilot | planned |
+| M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | done |
+| M5 | `setup` + skills for Claude Code, Cursor, Copilot | next |
 | M6 | npm release | planned |
 
 ## Quick start
@@ -61,6 +61,45 @@ cat respuesta.md | node dist/cli.js speak --stdin
 Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
 `--model base-q5_1`, `--max-seconds 60`, `--copy`, `--no-download`,
 `--no-skip-code`, `--wait`, `--json`.
+
+## MCP server
+
+`voice-agent-mcp` speaks Model Context Protocol over stdio. stdout belongs to
+the protocol, so every log line goes to stderr.
+
+| Tool | What it does |
+| --- | --- |
+| `voice_dictate` | Record, transcribe, optionally copy. Blocks until silence or `maxSeconds` (default 15). |
+| `voice_speak` | Start read-aloud and return immediately, so the agent can keep working. |
+| `voice_stop` | Stop the active playback. Idempotent. |
+| `voice_doctor` | Report engines, voices, models and paths. |
+
+Every tool answers with JSON in a text block. `voice_dictate` returns
+`empty: true` when nothing was heard: that is an answer, not a tool error, so
+the agent can ask the user to repeat instead of breaking the turn.
+
+VS Code / Copilot (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "voice-agent": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/voice-agent/dist/mcp.js"]
+    }
+  }
+}
+```
+
+Claude Code:
+
+```bash
+claude mcp add voice -- node /absolute/path/to/voice-agent/dist/mcp.js
+```
+
+The MCP server must run on the machine with the microphone. Under WSL that is
+WSLg; on Windows it is DirectShow.
 
 ## Requirements
 
@@ -110,9 +149,14 @@ Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
 npm run typecheck
 npm run test
 npm run build
+node scripts/smoke-mcp.mjs        # real MCP session, needs a downloaded model
 ```
 
 CI runs the same steps on Ubuntu and Windows with Node 22 and 24.
+
+`.vscode/mcp.json` points at this workspace with an absolute `node` path,
+because nvm is only on `PATH` in interactive shells. Change it to plain `node`
+if your editor's environment can find it.
 
 ## License
 

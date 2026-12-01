@@ -7,11 +7,11 @@ import {
   cleanupTempFiles,
   clearFinishedPlayback,
   currentPlayback,
-  startPlayback,
   stopPlayback,
   waitForExit,
 } from "../core/playback.js"
-import { loadPlatformAdapter, resolveSpeechLanguage, speechLocale, synthesizeText } from "../core/tts.js"
+import { speakText } from "../core/speech.js"
+import { loadPlatformAdapter, resolveSpeechLanguage, speechLocale } from "../core/tts.js"
 import type { EngineId } from "../core/types.js"
 import { defaultVoice, filterVoices } from "../core/voices.js"
 import { hasFlag, numberFlag, stringFlag, type ParsedArgs } from "./args.js"
@@ -22,28 +22,20 @@ export async function runSpeak(args: ParsedArgs, io: Io): Promise<number> {
   const active = await currentPlayback(paths)
   await cleanupTempFiles(paths, { maxAgeMs: 60_000, protect: active?.file })
 
-  const config = await loadConfig(paths)
   const text = await readText(args, io)
   const engine = engineFlag(args)
   const rate = numberFlag(args, "--rate")
 
-  const adapter = await loadPlatformAdapter(paths)
-  const output = await synthesizeText(paths, adapter, {
+  const outcome = await speakText(paths, {
     text,
-    config,
-    voiceId: stringFlag(args, "--voice"),
+    ...(stringFlag(args, "--voice") === undefined ? {} : { voiceId: stringFlag(args, "--voice") }),
     ...(engine === undefined ? {} : { engine }),
     ...(rate === undefined ? {} : { rate }),
     ...(hasFlag(args, "--no-skip-code") ? { skipCode: false } : {}),
   })
 
-  const player = await adapter.player(output.result.file)
-  const playback = await startPlayback(paths, player, {
-    file: output.result.file,
-    engine: output.result.engine,
-    voice: output.voice.id,
-  })
-  const { record } = playback
+  const { playback, voice } = outcome
+  const record = playback.record
 
   if (hasFlag(args, "--json")) {
     io.out(
@@ -51,12 +43,12 @@ export async function runSpeak(args: ParsedArgs, io: Io): Promise<number> {
         {
           playing: true,
           pid: record.pid,
-          engine: output.result.engine,
-          voice: { id: output.voice.id, name: output.voice.name, language: output.voice.language },
-          language: output.language,
-          rate: output.rate,
-          durationMs: output.result.durationMs,
-          chunks: output.chunks,
+          engine: record.engine,
+          voice: { id: voice.id, name: voice.name, language: voice.language },
+          language: outcome.language,
+          rate: outcome.rate,
+          durationMs: outcome.durationMs,
+          chunks: outcome.chunks,
           file: record.file,
         },
         null,
@@ -64,26 +56,26 @@ export async function runSpeak(args: ParsedArgs, io: Io): Promise<number> {
       )}\n`,
     )
   } else {
-    const seconds = output.result.durationMs === null
+    const seconds = outcome.durationMs === null
       ? "unknown length"
-      : `${(output.result.durationMs / 1000).toFixed(1)} s`
-    io.out(`Speaking (${seconds}) with ${output.voice.name} [${output.voice.id}] via ${output.result.engine}.\n`)
+      : `${(outcome.durationMs / 1000).toFixed(1)} s`
+    io.out(`Speaking (${seconds}) with ${voice.name} [${voice.id}] via ${record.engine}.\n`)
     io.out(`pid ${record.pid}. Use \`voice-agent stop\` to interrupt.\n`)
   }
 
   if (hasFlag(args, "--wait")) {
-    const limit = (output.result.durationMs ?? 60_000) + 60_000
-    const outcome = await waitForExit(playback, { timeoutMs: limit })
+    const limit = (outcome.durationMs ?? 60_000) + 60_000
+    const result = await waitForExit(playback, { timeoutMs: limit })
 
-    if (outcome === "timeout") {
+    if (result === "timeout") {
       io.err("playback did not finish in time.\n")
       return 1
     }
 
     await clearFinishedPlayback(paths, record)
 
-    if (outcome.code !== 0) {
-      const detail = outcome.signal ? `signal ${outcome.signal}` : `exit ${String(outcome.code)}`
+    if (result.code !== 0) {
+      const detail = result.signal ? `signal ${result.signal}` : `exit ${String(result.code)}`
       io.err(`playback failed (${detail}). Check the audio device or set VOICE_AGENT_PLAYER.\n`)
       return 1
     }

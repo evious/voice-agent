@@ -1,34 +1,13 @@
-import { collectTools, type ToolReport } from "../core/deps.js"
-import { binaryPath, isFileOfSize, modelById, modelPath, DEFAULT_MODEL_ID } from "../core/models.js"
+import { buildDoctorReport, type DoctorReport } from "../core/doctor.js"
 import { execInteractive } from "../core/exec.js"
-import { appPaths, type AppPaths } from "../core/paths.js"
-import { stat } from "node:fs/promises"
+import { collectTools, type ToolReport } from "../core/deps.js"
+import { appPaths } from "../core/paths.js"
 import type { Io } from "./io.js"
 
 export interface DoctorOptions {
   json: boolean
   fix: boolean
   yes: boolean
-}
-
-interface DictationReport {
-  binary: string
-  binaryInstalled: boolean
-  model: string
-  modelInstalled: boolean
-  modelPath: string
-}
-
-interface DoctorReport {
-  ok: boolean
-  version: string
-  node: string
-  platform: NodeJS.Platform
-  arch: string
-  paths: AppPaths
-  configExists: boolean
-  tools: ToolReport[]
-  dictation: DictationReport
 }
 
 export async function runDoctor(
@@ -47,64 +26,52 @@ export async function runDoctor(
     }
   }
 
-  const configExists = await exists(paths.configFile)
-  const missing = tools.filter((tool) => tool.required && !tool.found)
-  const modelSpec = modelById(DEFAULT_MODEL_ID)
-  const dictation: DictationReport = {
-    binary: binaryPath(paths),
-    binaryInstalled: await exists(binaryPath(paths)),
-    model: modelSpec.id,
-    modelInstalled: await isFileOfSize(modelPath(paths, modelSpec.id), modelSpec.bytes),
-    modelPath: modelPath(paths, modelSpec.id),
-  }
-
-  const report: DoctorReport = {
-    ok: missing.length === 0,
-    version,
-    node: process.version,
-    platform: process.platform,
-    arch: process.arch,
-    paths,
-    configExists,
-    tools,
-    dictation,
-  }
+  // buildDoctorReport re-collects tools; reuse the fixed list when there was one.
+  const report = await buildDoctorReport(paths, version)
+  report.tools = tools
+  report.ok = tools.every((tool) => !tool.required || tool.found)
 
   if (options.json) {
     io.out(`${JSON.stringify(report, null, 2)}\n`)
     return report.ok ? 0 : 1
   }
 
+  render(report, options, io)
+  return report.ok ? 0 : 1
+}
+
+function render(report: DoctorReport, options: DoctorOptions, io: Io): void {
   const lines: string[] = []
-  lines.push(`voice-agent ${version}`)
+  lines.push(`voice-agent ${report.version}`)
   lines.push(`platform  ${report.platform} ${report.arch} - node ${report.node}`)
-  lines.push(`config    ${paths.configFile}${configExists ? "" : "  (defaults in use)"}`)
-  lines.push(`cache     ${paths.cacheDir}`)
+  lines.push(`config    ${report.paths.configFile}${report.configExists ? "" : "  (defaults in use)"}`)
+  lines.push(`cache     ${report.paths.cacheDir}`)
   lines.push("")
   lines.push("tools")
-  for (const tool of tools) {
+  for (const tool of report.tools) {
     const status = tool.found ? "ok     " : "MISSING"
     const label = tool.name.padEnd(12)
     const suffix = tool.version ?? (tool.found ? "" : (tool.hint ?? ""))
     lines.push(`  ${status} ${label} ${suffix}${tool.required ? " *" : ""}`)
-    if (!tool.found && tool.install) {
-      lines.push(`          fix: ${tool.install.label}`)
-    }
+    if (!tool.found && tool.install) lines.push(`          fix: ${tool.install.label}`)
   }
+
   lines.push("")
   lines.push("  * = required on this platform")
 
   lines.push("")
   lines.push("dictation")
   lines.push(
-    `  ${dictation.binaryInstalled ? "ok     " : "MISSING"} whisper-cli  ${dictation.binary}`,
+    `  ${report.dictation.binaryInstalled ? "ok     " : "MISSING"} whisper-cli  ${report.dictation.binary}`,
   )
   lines.push(
-    `  ${dictation.modelInstalled ? "ok     " : "MISSING"} ${dictation.model.padEnd(12)} ${dictation.modelPath}`,
+    `  ${report.dictation.modelInstalled ? "ok     " : "MISSING"} ${report.dictation.model.padEnd(12)} ${report.dictation.modelPath}`,
   )
-  if (!dictation.binaryInstalled || !dictation.modelInstalled) {
+  if (!report.dictation.binaryInstalled || !report.dictation.modelInstalled) {
     lines.push("          fix: voice-agent models download")
   }
+
+  const missing = report.tools.filter((tool) => tool.required && !tool.found)
 
   if (missing.length > 0) {
     lines.push("")
@@ -120,7 +87,6 @@ export async function runDoctor(
   }
 
   io.out(`${lines.join("\n")}\n`)
-  return report.ok ? 0 : 1
 }
 
 async function fixMissing(missing: ToolReport[], options: DoctorOptions, io: Io): Promise<void> {
@@ -155,14 +121,5 @@ async function fixMissing(missing: ToolReport[], options: DoctorOptions, io: Io)
     } catch (error) {
       io.err(`could not run ${plan.label}: ${error instanceof Error ? error.message : String(error)}\n`)
     }
-  }
-}
-
-async function exists(file: string): Promise<boolean> {
-  try {
-    await stat(file)
-    return true
-  } catch {
-    return false
   }
 }

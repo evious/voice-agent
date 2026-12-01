@@ -1,12 +1,216 @@
 #!/usr/bin/env node
 /**
- * MCP entry point. The server itself arrives in M4; this stub exists so the
- * `voice-agent-mcp` bin resolves and fails loudly instead of silently.
+ * MCP server over stdio.
+ *
+ * stdout belongs to the protocol: anything written there breaks the client.
+ * Every log line goes to stderr, prefixed, and every tool returns JSON text.
  */
+import { readFileSync } from "node:fs"
 import process from "node:process"
 
-process.stderr.write(
-  "voice-agent-mcp: the MCP server is not implemented yet (milestone M4).\n" +
-    "Use the CLI for now: `voice-agent doctor`.\n",
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
+import { z } from "zod"
+
+import { buildDoctorReport } from "./core/doctor.js"
+import { dictate } from "./core/dictate.js"
+import { toVoiceError } from "./core/errors.js"
+import { appPaths } from "./core/paths.js"
+import { currentPlayback, stopPlayback } from "./core/playback.js"
+import { speakText } from "./core/speech.js"
+
+function log(message: string): void {
+  process.stderr.write(`[voice-agent] ${message}\n`)
+}
+
+function readVersion(): string {
+  try {
+    const raw = readFileSync(new URL("../package.json", import.meta.url), "utf8")
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed === "object" && parsed !== null && "version" in parsed) {
+      const { version } = parsed as { version?: unknown }
+      if (typeof version === "string") return version
+    }
+  } catch {
+    // A broken install should still start.
+  }
+  return "0.0.0"
+}
+
+function json(value: unknown): { content: Array<{ type: "text"; text: string }> } {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] }
+}
+
+function failure(error: unknown): {
+  isError: true
+  content: Array<{ type: "text"; text: string }>
+} {
+  const voiceError = toVoiceError(error)
+  log(`${voiceError.code}: ${voiceError.message}`)
+  return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(voiceError.toJSON(), null, 2) }] }
+}
+
+const server = new McpServer({ name: "voice-agent", version: readVersion() })
+
+server.registerTool(
+  "voice_dictate",
+  {
+    title: "Dictate",
+    description:
+      "Record from the microphone and return the transcribed text. Use it when the user asks to dictate, " +
+      "says they will speak their next message, or asks you to listen. Recording stops after about a second " +
+      "of silence or when maxSeconds is reached, so say something short first: the call blocks until then. " +
+      "Returns {\"text\": \"...\"}; an empty text with empty=true means nothing was heard (not an error).",
+    inputSchema: {
+      language: z
+        .string()
+        .optional()
+        .describe("Base language such as 'es' or 'en'. Omit to auto-detect."),
+      maxSeconds: z
+        .number()
+        .int()
+        .min(3)
+        .max(120)
+        .optional()
+        .describe("Hard limit for the recording. Defaults to 15."),
+      copy: z
+        .boolean()
+        .optional()
+        .describe("Also copy the transcription to the clipboard."),
+    },
+  },
+  async (args) => {
+    try {
+      const paths = appPaths()
+      const result = await dictate(
+        {
+          ...(args.language === undefined ? {} : { language: args.language }),
+          maxSeconds: args.maxSeconds ?? 15,
+          ...(args.copy === undefined ? {} : { copy: args.copy }),
+        },
+        paths,
+      )
+
+      return json({
+        text: result.text,
+        language: result.language,
+        model: result.model,
+        recordingMs: result.recordingMs,
+        transcribeMs: result.transcribeMs,
+        copied: result.copied,
+        empty: result.empty,
+        ...(result.empty
+          ? { hint: "No speech was recognised. Ask the user to repeat, or call voice_doctor." }
+          : {}),
+      })
+    } catch (error) {
+      return failure(error)
+    }
+  },
 )
-process.exit(1)
+
+server.registerTool(
+  "voice_speak",
+  {
+    title: "Read aloud",
+    description:
+      "Read text aloud with the local system voice. Returns as soon as playback starts (it does not wait), " +
+      "so you can call voice_stop later to interrupt it. Use it when the user asks you to read the last " +
+      "answer, read something aloud, or speak a paragraph. Markdown and code fences are removed by default.",
+    inputSchema: {
+      text: z.string().min(1).describe("The text to read aloud."),
+      voice: z
+        .string()
+        .optional()
+        .describe("Voice id from voice_doctor/voices. Omit for the language default."),
+      rate: z.number().min(0.5).max(2).optional().describe("Speed, 1 is normal."),
+      engine: z
+        .enum(["system", "piper", "edge"])
+        .optional()
+        .describe("Speech engine. Only 'system' is available in this version."),
+      skipCode: z
+        .boolean()
+        .optional()
+        .describe("Skip fenced code blocks when reading. Defaults to true."),
+    },
+  },
+  async (args) => {
+    try {
+      const paths = appPaths()
+      const outcome = await speakText(paths, {
+        text: args.text,
+        ...(args.voice === undefined ? {} : { voiceId: args.voice }),
+        ...(args.rate === undefined ? {} : { rate: args.rate }),
+        ...(args.engine === undefined ? {} : { engine: args.engine }),
+        ...(args.skipCode === undefined ? {} : { skipCode: args.skipCode }),
+      })
+
+      return json({
+        playing: true,
+        pid: outcome.playback.record.pid,
+        engine: outcome.playback.record.engine,
+        voice: {
+          id: outcome.voice.id,
+          name: outcome.voice.name,
+          language: outcome.voice.language,
+        },
+        language: outcome.language,
+        rate: outcome.rate,
+        durationMs: outcome.durationMs,
+      })
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+server.registerTool(
+  "voice_stop",
+  {
+    title: "Stop speaking",
+    description:
+      "Stop the active read-aloud playback. Safe to call when nothing is playing: it returns stopped=false.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const paths = appPaths()
+      const active = await currentPlayback(paths)
+      const stopped = await stopPlayback(paths)
+      return json({ stopped, pid: active?.pid ?? null })
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+server.registerTool(
+  "voice_doctor",
+  {
+    title: "Voice diagnostics",
+    description:
+      "Report which speech engines, voices and dictation models are installed, plus the config and cache " +
+      "paths. Use it when the user asks whether voice works, or after a voice tool fails, to get actionable " +
+      "next steps instead of guessing.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const paths = appPaths()
+      return json(await buildDoctorReport(paths, readVersion()))
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+const transport = new StdioServerTransport()
+await server.connect(transport)
+log(`voice-agent MCP ready (${process.platform}/${process.arch})`)
+
+process.on("SIGINT", () => {
+  void server.close().finally(() => process.exit(0))
+})
+process.on("SIGTERM", () => {
+  void server.close().finally(() => process.exit(0))
+})
