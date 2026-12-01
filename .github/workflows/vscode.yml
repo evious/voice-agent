@@ -1,0 +1,64 @@
+name: VS Code extension
+
+# The extension version is independent from the CLI's, so it gets its own
+# `vscode-v*` release. `voice-agent setup vscode` downloads the asset from
+# there with a pinned hash.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (defaults to vscode-v<extension version>)
+        required: false
+  push:
+    tags:
+      - "vscode-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - name: Build the VSIX
+        working-directory: vscode
+        run: |
+          npm ci
+          npm run package
+
+      - name: Resolve tag
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./vscode/package.json').version")
+          TAG="${{ inputs.tag }}"
+          if [ -z "$TAG" ]; then TAG="vscode-v${VERSION}"; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "file=vscode/voice-agent-${VERSION}.vsix" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VSIX: ${{ steps.meta.outputs.file }}
+        run: |
+          sha256sum "$VSIX" | cut -d' ' -f1 > "$VSIX.sha256"
+          ls -l "$VSIX"
+          cat "$VSIX.sha256"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$VSIX" "$VSIX.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$VSIX" "$VSIX.sha256" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "VS Code extension v${{ steps.meta.outputs.version }}" \
+              --notes "The Voice Agent extension: dictate with whisper/Nemotron and read answers with piper. Install with \`voice-agent setup vscode\` or from the .vsix."
+          fi
