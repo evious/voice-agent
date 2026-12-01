@@ -17,8 +17,8 @@ export const VSIX_FILE = `local-voice-agent-${VSCODE_EXTENSION_VERSION}.vsix`
 export const VSIX_URL = `https://github.com/evious/voice-agent/releases/download/${VSCODE_RELEASE_TAG}/${VSIX_FILE}`
 
 /** Filled from the published release; verified before installing. */
-export const VSIX_BYTES = 0
-export const VSIX_SHA256 = "0"
+export const VSIX_BYTES = 156_707
+export const VSIX_SHA256 = "d177ff78d14b81b5c2b0f0201d27e383c4cf86b27eff9de721c08d407e800a96"
 
 /**
  * Where the `code` CLI usually lives. Windows has no `code` on PATH for most
