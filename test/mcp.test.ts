@@ -116,6 +116,20 @@ describe.skipIf(!built)("mcp server", () => {
     expect(typeof payload(stopped).stopped).toBe("boolean")
   })
 
+  it("persists settings through voice_config_set", async () => {
+    const updated = await client.callTool({
+      name: "voice_config_set",
+      arguments: { asr: "nemotron", model: "small-q5_1" },
+    })
+
+    const config = payload(updated)
+    expect(config.asr).toBe("nemotron")
+    expect(config.model).toBe("small-q5_1")
+
+    const read = await client.callTool({ name: "voice_config_get", arguments: {} })
+    expect(payload(read).asr).toBe("nemotron")
+  })
+
   it("fails with an actionable error when the dictation engine is missing", async () => {
     const result = (await client.callTool({
       name: "voice_dictate",

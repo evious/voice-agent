@@ -28,7 +28,7 @@ server is next.
 | M8 | Automatic piper install on first use | done |
 | M9 | `setup` + skills for Claude Code, Cursor, Copilot | next |
 | M10 | VS Code Marketplace | planned |
-| M11 | Nemotron ASR engine (opt-in) | in progress |
+| M11 | Nemotron ASR engine | done |
 
 ## VS Code extension
 

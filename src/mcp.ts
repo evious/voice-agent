@@ -252,13 +252,21 @@ server.registerTool(
     title: "Change voice config",
     description:
       "Update one or more voice settings and persist them. Only pass the keys you want to change; the rest " +
-      "are kept. Use it when the user asks to configure the voice: change language, engine, voice, dictation " +
-      "model (base-q5_1 / small-q5_1 / tiny-q5_1), rate or skipCode. Returns the full configuration.",
+      "are kept. Use it when the user asks to configure the voice: change language, speech engine, voice, " +
+      "dictation model (base-q5_1 / small-q5_1 / tiny-q5_1), dictation engine (asr: whisper or nemotron), " +
+      "rate or skipCode. Returns the full configuration.",
     inputSchema: {
       language: z.string().optional().describe("'auto' or a base language such as 'es'."),
       engine: z.enum(["auto", "system", "piper", "edge"]).optional(),
       voice: z.string().nullable().optional().describe("Voice id, or null for the language default."),
       model: z.string().optional().describe("Dictation model id."),
+      asr: z
+        .enum(["whisper", "nemotron"])
+        .optional()
+        .describe(
+          "Dictation engine: 'whisper' (default, small download) or 'nemotron' (faster, punctuation, " +
+            "~750 MB model on first use).",
+        ),
       rate: z.number().min(0.5).max(2).optional(),
       skipCode: z.boolean().optional(),
       maxSeconds: z.number().int().min(5).max(300).optional(),
