@@ -5,7 +5,12 @@ import * as vscode from "vscode"
 
 import { ConfigSchema, DEFAULT_CONFIG, loadConfig, saveConfig, type Config } from "../../src/core/config.js"
 import { binaryPath, isFileOfSize, MODELS, modelPath, ensureBinary, ensureModel } from "../../src/core/models.js"
-import { isNemotronInstalled, isNemotronModelInstalled, ensureNemotronBinary, ensureNemotronModel } from "../../src/core/nemotron.js"
+import {
+  ensureNemotronBinary,
+  ensureNemotronModel,
+  isNemotronInstalled,
+  isNemotronModelInstalled,
+} from "../../src/core/nemotron.js"
 import { appPaths, ensureAppDirs } from "../../src/core/paths.js"
 import { PIPER_VOICES, ensurePiper, ensurePiperVoice, installedPiperVoices } from "../../src/core/piper.js"
 import { speakText } from "../../src/core/speech.js"
@@ -14,10 +19,13 @@ import type { Voice } from "../../src/core/types.js"
 
 interface PanelState {
   config: Config
+  /** Destination for dictated text; a VS Code setting, not part of config.json. */
+  insertTarget: string
   paths: { config: string; cache: string }
   engines: {
     whisper: boolean
     nemotron: boolean
+    nemotronModel: boolean
     piper: boolean
   }
   models: Array<{ id: string; installed: boolean; label: string }>
@@ -40,6 +48,7 @@ const LABELS = {
     silenceMs: "Silencio para cortar (0 = manual)",
     maxSeconds: "Duración máxima",
     insert: "Insertar en",
+    copy: "Copiar al portapapeles",
     save: "Guardar",
     reload: "Recargar",
     test: "Probar voz",
@@ -47,7 +56,7 @@ const LABELS = {
     openConfig: "Abrir config.json",
     saved: "Guardado",
     testHint: "Hablando con la configuración actual…",
-    whisper: "whisper (pequeño, rápido de descargar)",
+    whisper: "whisper (descarga pequeña)",
     nemotron: "nemotron (750 MB, puntuación nativa)",
     piper: "piper (neural, local)",
     system: "voz del sistema",
@@ -69,6 +78,7 @@ const LABELS = {
     silenceMs: "Silence to stop (0 = manual)",
     maxSeconds: "Maximum length",
     insert: "Insert into",
+    copy: "Copy to clipboard",
     save: "Save",
     reload: "Reload",
     test: "Test voice",
@@ -93,6 +103,7 @@ function labels(): Record<string, string> {
 
 async function collectState(paths: ReturnType<typeof appPaths>): Promise<PanelState> {
   const config = await loadConfig(paths)
+  const insertTarget = vscode.workspace.getConfiguration("voiceAgent").get<string>("insert", "chat")
 
   let whisper = false
   try {
@@ -127,10 +138,12 @@ async function collectState(paths: ReturnType<typeof appPaths>): Promise<PanelSt
 
   return {
     config,
+    insertTarget,
     paths: { config: paths.configFile, cache: paths.cacheDir },
     engines: {
       whisper,
       nemotron: (await isNemotronInstalled(paths)) && (await isNemotronModelInstalled(paths)),
+      nemotronModel: await isNemotronModelInstalled(paths),
       piper: installedPiper.size > 0,
     },
     models,
@@ -144,7 +157,7 @@ function escapeHtml(value: string): string {
 }
 
 function renderHtml(webview: vscode.Webview, state: PanelState): string {
-  const nonce = randomNonce()
+  const nonce = randomBytes(16).toString("hex")
   const raw = JSON.stringify(state).replace(/</g, "\\u003c")
   const t = state.strings
   const options = (values: Array<[string, string]>, selected: string): string =>
@@ -154,6 +167,10 @@ function renderHtml(webview: vscode.Webview, state: PanelState): string {
           `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`,
       )
       .join("")
+
+  const nemotronModelText = state.engines.nemotronModel
+    ? `nemotron 3.5 ASR 0.6B Q8_0 — ${t.installed}`
+    : `nemotron 3.5 ASR 0.6B Q8_0 — ${t.missing}`
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(vscode.env.language)}">
@@ -215,10 +232,13 @@ function renderHtml(webview: vscode.Webview, state: PanelState): string {
       ${options([["whisper", t.whisper ?? "whisper"], ["nemotron", t.nemotron ?? "nemotron"]], state.config.asr)}
     </select>
   </div>
-  <div class="row"><label>${escapeHtml(t.model ?? "")}</label>
+  <div class="row" id="row-model-whisper"><label>${escapeHtml(t.model ?? "")}</label>
     <select id="model">
       ${options(state.models.map((model) => [model.id, `${model.id}${model.installed ? " ✓" : ""}`]), state.config.model)}
     </select>
+  </div>
+  <div class="row hidden" id="row-model-nemotron"><label>${escapeHtml(t.model ?? "")}</label>
+    <span>${escapeHtml(nemotronModelText)}</span>
   </div>
   <div class="row"><label>${escapeHtml(t.silenceMs ?? "")}</label>
     <input id="silenceMs" type="number" min="0" max="5000" step="100" value="${state.config.silenceMs}">
@@ -227,9 +247,12 @@ function renderHtml(webview: vscode.Webview, state: PanelState): string {
     <input id="maxSeconds" type="number" min="5" max="300" step="5" value="${state.config.maxSeconds}">
   </div>
   <div class="row"><label>${escapeHtml(t.insert ?? "")}</label>
-    <select id="insert">
-      ${options([["chat", "chat"], ["editor", "editor"], ["clipboard", "clipboard"]], state.config.insert)}
+    <select id="insertTarget">
+      ${options([["chat", "chat"], ["editor", "editor"], ["clipboard", "clipboard"]], state.insertTarget)}
     </select>
+  </div>
+  <div class="row"><label>${escapeHtml(t.copy ?? "")}</label>
+    <input id="copy" type="checkbox"${state.config.insert === "copy" ? " checked" : ""}>
   </div>
 
   <div class="actions">
@@ -253,7 +276,6 @@ function renderHtml(webview: vscode.Webview, state: PanelState): string {
 
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-const state = ${raw};
 const $ = (id) => document.getElementById(id);
 
 $("tab-settings").addEventListener("click", () => selectTab(true));
@@ -266,9 +288,16 @@ function selectTab(settings) {
   $("tab-status").classList.toggle("active", !settings);
 }
 
-$("save").addEventListener("click", () => {
-  vscode.postMessage({
-    type: "save",
+function syncModelRow() {
+  const nemotron = $("asr").value === "nemotron";
+  $("row-model-whisper").classList.toggle("hidden", nemotron);
+  $("row-model-nemotron").classList.toggle("hidden", !nemotron);
+}
+$("asr").addEventListener("change", syncModelRow);
+syncModelRow();
+
+function form() {
+  return {
     config: {
       language: $("language").value,
       engine: $("engine").value,
@@ -279,39 +308,41 @@ $("save").addEventListener("click", () => {
       model: $("model").value,
       silenceMs: Number($("silenceMs").value),
       maxSeconds: Number($("maxSeconds").value),
-      insert: $("insert").value,
+      insert: $("copy").checked ? "copy" : "none",
     },
-  });
-});
+    insertTarget: $("insertTarget").value,
+  };
+}
 
+$("save").addEventListener("click", () => vscode.postMessage({ type: "save", ...form() }));
+$("install").addEventListener("click", () => vscode.postMessage({ type: "install", ...form() }));
 $("reload").addEventListener("click", () => vscode.postMessage({ type: "reload" }));
 $("test").addEventListener("click", () => vscode.postMessage({ type: "test" }));
-$("install").addEventListener("click", () => vscode.postMessage({ type: "install" }));
 $("openConfig").addEventListener("click", () => vscode.postMessage({ type: "openConfig" }));
 
 window.addEventListener("message", (event) => {
   const message = event.data;
   if (message.type === "message") $("message").textContent = message.text;
-  if (message.type === "state") window.location.reload();
 });
 </script>
 </body>
 </html>`
 }
 
-function randomNonce(): string {
-  return randomBytes(16).toString("hex")
-}
-
 export function registerSettings(context: vscode.ExtensionContext): void {
   let panel: vscode.WebviewPanel | undefined
+
+  const render = async (paths: ReturnType<typeof appPaths>): Promise<void> => {
+    if (!panel) return
+    panel.webview.html = renderHtml(panel.webview, await collectState(paths))
+  }
 
   const show = async (): Promise<void> => {
     const paths = await ensureAppDirs(appPaths())
 
     if (panel) {
       panel.reveal()
-      panel.webview.html = renderHtml(panel.webview, await collectState(paths))
+      await render(paths)
       return
     }
 
@@ -319,25 +350,39 @@ export function registerSettings(context: vscode.ExtensionContext): void {
       enableScripts: true,
       retainContextWhenHidden: true,
     })
-    panel.webview.html = renderHtml(panel.webview, await collectState(paths))
+    await render(paths)
 
     panel.onDidDispose(() => {
       panel = undefined
     })
 
     panel.webview.onDidReceiveMessage(async (message: unknown) => {
-      const payload = message as { type?: string; config?: unknown }
+      const payload = message as { type?: string; config?: unknown; insertTarget?: unknown }
       try {
-        if (payload.type === "save" && payload.config) {
+        if (payload.type === "save" || payload.type === "install") {
           const next = ConfigSchema.parse({ ...DEFAULT_CONFIG, ...(payload.config as object) })
+
+          if (typeof payload.insertTarget === "string") {
+            await vscode.workspace
+              .getConfiguration("voiceAgent")
+              .update("insert", payload.insertTarget, vscode.ConfigurationTarget.Global)
+          }
+
           await saveConfig(paths, next)
-          panel?.webview.postMessage({ type: "message", text: `${labels().saved} ✓` })
-          panel!.webview.html = renderHtml(panel!.webview, await collectState(paths))
+
+          if (payload.type === "save") {
+            panel?.webview.postMessage({ type: "message", text: `${labels().saved} ✓` })
+            await render(paths)
+            return
+          }
+
+          await installMissing(paths, panel, next)
+          await render(paths)
           return
         }
 
         if (payload.type === "reload") {
-          panel!.webview.html = renderHtml(panel!.webview, await collectState(paths))
+          await render(paths)
           return
         }
 
@@ -349,13 +394,9 @@ export function registerSettings(context: vscode.ExtensionContext): void {
         if (payload.type === "test") {
           const config = await loadConfig(paths)
           panel?.webview.postMessage({ type: "message", text: labels().testHint ?? "" })
-          const sample = config.language === "es" ? "Hola, esta es la voz configurada." : "Hello, this is the configured voice."
+          const sample =
+            config.language === "es" ? "Hola, esta es la voz configurada." : "Hello, this is the configured voice."
           await speakText(paths, { text: sample })
-          return
-        }
-
-        if (payload.type === "install") {
-          await installMissing(paths, panel)
           return
         }
       } catch (error) {
@@ -374,8 +415,11 @@ export function registerSettings(context: vscode.ExtensionContext): void {
   context.subscriptions.push(gear)
 }
 
-async function installMissing(paths: ReturnType<typeof appPaths>, panel: vscode.WebviewPanel | undefined): Promise<void> {
-  const config = await loadConfig(paths)
+async function installMissing(
+  paths: ReturnType<typeof appPaths>,
+  panel: vscode.WebviewPanel | undefined,
+  config: Config,
+): Promise<void> {
   const report = (text: string): void => {
     panel?.webview.postMessage({ type: "message", text })
   }
@@ -400,7 +444,6 @@ async function installMissing(paths: ReturnType<typeof appPaths>, panel: vscode.
   }
 
   report("done ✓")
-  if (panel) panel.webview.html = renderHtml(panel.webview, await collectState(paths))
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -415,4 +458,3 @@ async function exists(file: string): Promise<boolean> {
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
-
