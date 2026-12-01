@@ -1,9 +1,0 @@
-{
-  "servers": {
-    "voice-agent": {
-      "type": "stdio",
-      "command": "/home/evious/.nvm/versions/node/v24.19.0/bin/node",
-      "args": ["${workspaceFolder}/dist/mcp.js"]
-    }
-  }
-}

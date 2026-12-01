@@ -26,7 +26,7 @@ server is next.
 | M6 | `menu` + config tools in MCP | done |
 | M7 | VS Code extension (status bar) | built, needs field validation |
 | M8 | `setup` + skills for Claude Code, Cursor, Copilot | next |
-| M9 | npm release | planned |
+| M9 | npm release | **published: 0.1.1** |
 
 ## VS Code extension
 
@@ -54,25 +54,26 @@ with `code --install-extension voice-agent-0.1.0.vsix`.
 ## Quick start
 
 ```bash
-npm install
-npm run build
+npx -y @evious/voice-agent doctor            # what is installed and missing
+npx -y @evious/voice-agent models download   # whisper.cpp + model, ~65 MB, once
+npx -y @evious/voice-agent voices install    # piper + Spanish voice, ~90 MB, once
+npx -y @evious/voice-agent speak --text "Hola, esto es una prueba."
+npx -y @evious/voice-agent dictate           # press Enter to stop, or wait for silence
+npx -y @evious/voice-agent stop              # interrupt playback, from any terminal
+```
 
-node dist/cli.js doctor          # what is installed, what is missing
-node dist/cli.js voices          # voices for your language
-node dist/cli.js speak --text "Hola, esto es una prueba."
-node dist/cli.js stop            # interrupt from another terminal
+Install it globally to drop the `npx`:
 
-node dist/cli.js models download # whisper.cpp + model, ~65 MB, once
-node dist/cli.js voices install  # piper + Spanish voice, ~90 MB, once
-node dist/cli.js dictate         # press Enter to stop, or wait for silence
-node dist/cli.js menu            # language, engine, voice, model, rate
+```bash
+npm i -g @evious/voice-agent
+voice-agent menu        # language, engine, voice, model, rate
 ```
 
 Read a file or a pipe:
 
 ```bash
-node dist/cli.js speak --file respuesta.md
-cat respuesta.md | node dist/cli.js speak --stdin
+voice-agent speak --file respuesta.md
+cat respuesta.md | voice-agent speak --stdin
 ```
 
 ## Commands
@@ -118,17 +119,20 @@ VS Code / Copilot (`.vscode/mcp.json`):
   "servers": {
     "voice-agent": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/absolute/path/to/voice-agent/dist/mcp.js"]
+      "command": "npx",
+      "args": ["-y", "--package", "@evious/voice-agent", "voice-agent-mcp"]
     }
   }
 }
 ```
 
+From a local checkout, point at the built entry instead:
+`"args": ["/absolute/path/to/voice-agent/dist/mcp.js"]` with `"command": "node"`.
+
 Claude Code:
 
 ```bash
-claude mcp add voice -- node /absolute/path/to/voice-agent/dist/mcp.js
+claude mcp add voice -- npx -y --package @evious/voice-agent voice-agent-mcp
 ```
 
 The MCP server must run on the machine with the microphone. Under WSL that is
@@ -199,9 +203,8 @@ node scripts/smoke-mcp.mjs        # real MCP session, needs a downloaded model
 
 CI runs the same steps on Ubuntu and Windows with Node 22 and 24.
 
-`.vscode/mcp.json` points at this workspace with an absolute `node` path,
-because nvm is only on `PATH` in interactive shells. Change it to plain `node`
-if your editor's environment can find it.
+`.vscode/mcp.json` is gitignored because it points at your machine; copy
+`.vscode/mcp.json.example` if you want the workspace server.
 
 ## License
 

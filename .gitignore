@@ -10,3 +10,6 @@ coverage/
 .env
 .env.*
 .venv/
+
+# machine-specific MCP config
+.vscode/mcp.json

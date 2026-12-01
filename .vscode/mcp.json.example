@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "voice-agent": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "--package", "@evious/voice-agent", "voice-agent-mcp"]
+    }
+  }
+}
