@@ -12,6 +12,7 @@ export const VOICE_ERROR_CODES = [
   "TIMEOUT",
   "ABORTED",
   "EMPTY_AUDIO",
+  "EMPTY_TEXT",
   "UNSUPPORTED",
   "CONFIG",
   "SPAWN_FAILED",

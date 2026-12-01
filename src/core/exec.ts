@@ -30,6 +30,8 @@ export interface ExecResult {
 
 export interface BackgroundHandle {
   pid: number
+  /** Resolves when the process exits (or fails to start). */
+  exit: Promise<{ code: number | null; signal: NodeJS.Signals | null }>
   stop: (signal?: NodeJS.Signals) => Promise<boolean>
 }
 
@@ -182,6 +184,39 @@ export async function execOrThrow(
   return result
 }
 
+/**
+ * Run a command sharing the terminal (sudo prompts, package installers).
+ * Resolves with the exit code.
+ */
+export async function execInteractive(
+  command: string,
+  args: readonly string[] = [],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
+    const child = spawn(command, [...args], {
+      cwd: options.cwd,
+      env: options.env ?? process.env,
+      stdio: "inherit",
+      shell: false,
+      windowsHide: false,
+    })
+
+    child.on("error", (error) => {
+      reject(
+        new VoiceError({
+          code: "SPAWN_FAILED",
+          message: `Could not run \`${command}\`: ${error.message}`,
+          nextStep: `Check that \`${command}\` is installed and on PATH.`,
+          cause: error,
+        }),
+      )
+    })
+
+    child.on("close", (code) => resolve(code ?? 1))
+  })
+}
+
 /** Fire-and-forget process that survives the parent (audio players). */
 export function spawnBackground(
   command: string,
@@ -192,7 +227,10 @@ export function spawnBackground(
     cwd: options.cwd,
     env: options.env ?? process.env,
     stdio: "ignore",
-    detached: !IS_WINDOWS,
+    // On Windows, `detached` maps to DETACHED_PROCESS: without it the child
+    // shares the parent's console and dies when that console closes (which is
+    // exactly what happens when `speak` exits while audio is still playing).
+    detached: true,
     windowsHide: true,
   })
 
@@ -208,8 +246,16 @@ export function spawnBackground(
     })
   }
 
+  let settle: (value: { code: number | null; signal: NodeJS.Signals | null }) => void = () => {}
+  const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+    settle = resolve
+  })
+  child.on("close", (code, signal) => settle({ code, signal }))
+  child.on("error", () => settle({ code: null, signal: null }))
+
   return {
     pid,
+    exit,
     stop: async (signal: NodeJS.Signals = "SIGTERM") => await killPid(pid, signal),
   }
 }

@@ -11,54 +11,87 @@ Claude Code, Cursor and GitHub Copilot when to call them.
 
 ## Status
 
-Early development. Milestone M0 (scaffold) is done; M1-M4 add speech,
-dictation and the MCP server.
+Early development. Speech works on Windows and Linux; dictation and the MCP
+server are next.
 
 | Milestone | Scope | State |
 | --- | --- | --- |
 | M0 | Scaffold, core primitives, CI | done |
-| M1 | `speak` / `stop` / `voices` / `doctor` | next |
-| M2 | `dictate` on Linux (whisper.cpp) | planned |
-| M3 | Windows capture and TTS parity | planned |
+| M1 | `speak` / `stop` / `voices` / `doctor` / `config` | done |
+| M2 | `dictate` on Linux (whisper.cpp) | next |
+| M3 | Windows capture and dictation parity | planned |
 | M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | planned |
 | M5 | `setup` + skills for Claude Code, Cursor, Copilot | planned |
 | M6 | npm release | planned |
 
-What works today:
+## Quick start
 
 ```bash
+npm install
 npm run build
-node dist/cli.js doctor
-node dist/cli.js doctor --json
+
+node dist/cli.js doctor          # what is installed, what is missing
+node dist/cli.js voices          # voices for your language
+node dist/cli.js speak --text "Hola, esto es una prueba."
+node dist/cli.js stop            # interrupt from another terminal
 ```
+
+Read a file or a pipe:
+
+```bash
+node dist/cli.js speak --file respuesta.md
+cat respuesta.md | node dist/cli.js speak --stdin
+```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `speak --text/--file/--stdin` | Clean the Markdown and read it aloud |
+| `stop` | Kill the active playback (works across processes) |
+| `voices [--language es]` | List installed voices, default marked with `*` |
+| `doctor [--fix] [--json]` | Check tools, paths and config; `--fix` offers installs |
+| `config get` / `set` / `path` | Inspect or change voice, rate, language, `skipCode` |
+
+Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
+`--no-skip-code`, `--wait`, `--json`.
 
 ## Requirements
 
 - Node.js 22 or newer.
-- Linux: `ffmpeg` and either `espeak-ng` or `spd-say` for local speech.
-- Windows 11: `ffmpeg` on `PATH`; PowerShell is included.
+- Linux: `ffmpeg` and `espeak-ng` (both in `apt`).
+- Windows 11: `ffmpeg` on `PATH`; PowerShell and SAPI voices ship with Windows.
 
-`voice-agent doctor` reports what is missing and how to install it.
+`voice-agent doctor` reports exactly what is missing and, on Debian/Ubuntu,
+`doctor --fix` offers to install it after asking.
 
 ## Design notes
 
 - Every subprocess runs through `core/exec.ts` with `shell: false` and an
   argument array. User profiles contain spaces, paths contain backslashes and
   Spanish text contains non-ASCII characters; arrays avoid all quoting bugs.
-- Windows PowerShell output is CP850 unless forced to UTF-8, and scripts must
-  be written as UTF-8 **with BOM**. The Windows adapters handle both.
-- Paths follow the platform conventions (`XDG_*` on Linux, `%APPDATA%` /
-  `%LOCALAPPDATA%` on Windows). `VOICE_AGENT_HOME` overrides everything, which
-  is what the tests use as a sandbox.
+- Playback is detached and tracked through a pidfile, so `stop` works from a
+  different process and from a future MCP call. Only one utterance plays at a
+  time: a new one replaces the previous one.
+- **Windows**: the player is spawned with `DETACHED_PROCESS`. Without it the
+  child shares the parent console and dies the moment `speak` exits, which
+  makes `stop` impossible. Found the hard way.
+- **Windows**: PowerShell scripts are written as UTF-8 **with BOM** and force
+  `[Console]::OutputEncoding = UTF8`. Without that, PowerShell 5.1 reads
+  accents as ANSI and returns stdout as CP850 (`ñ` becomes `0xA4`).
+- **Windows** has no `LANG`, so the UI culture is queried from PowerShell to
+  pick the default voice. Otherwise Spanish text is read by an English voice.
+- Paths follow platform conventions (`XDG_*`, `%APPDATA%`, `%LOCALAPPDATA%`).
+  `VOICE_AGENT_HOME` overrides everything, which the tests use as a sandbox.
+- Temporary WAVs are deleted on stop and swept after one minute, never while
+  they are still playing. Nothing is logged: no text, no audio.
 
 ## Development
 
 ```bash
-npm install
 npm run typecheck
 npm run test
 npm run build
-node dist/cli.js doctor
 ```
 
 CI runs the same steps on Ubuntu and Windows with Node 22 and 24.
