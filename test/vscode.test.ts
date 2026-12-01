@@ -13,7 +13,7 @@ describe("extension release", () => {
   it("points at the vscode-v* release", () => {
     expect(VSIX_URL).toContain("/releases/download/vscode-v0.4.2/")
     expect(VSIX_URL.endsWith(VSIX_FILE)).toBe(true)
-    expect(VSIX_FILE).toBe("local-voice-agent-0.4.1.vsix")
+    expect(VSIX_FILE).toBe("local-voice-agent-0.4.2.vsix")
   })
 })
 
