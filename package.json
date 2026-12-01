@@ -1,0 +1,64 @@
+{
+  "name": "@evious/voice-agent",
+  "version": "0.1.0",
+  "description": "Local voice dictation and read-aloud for AI coding agents. CLI + MCP server, no cloud by default.",
+  "keywords": [
+    "voice",
+    "dictation",
+    "speech-to-text",
+    "text-to-speech",
+    "whisper",
+    "mcp",
+    "claude-code",
+    "cursor",
+    "copilot"
+  ],
+  "license": "MIT",
+  "author": "evious",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "voice-agent": "./dist/cli.js",
+    "va": "./dist/cli.js",
+    "voice-agent-mcp": "./dist/mcp.js"
+  },
+  "main": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
