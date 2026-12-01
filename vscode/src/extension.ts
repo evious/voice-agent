@@ -191,7 +191,15 @@ async function readAloud(): Promise<void> {
     }
 
     const paths = appPaths()
-    const outcome = await speakText(paths, { text })
+    readItem.tooltip = "Preparing the voice"
+    const outcome = await speakText(paths, {
+      text,
+      onProgress: (message) => {
+        readItem.tooltip = message
+      },
+    })
+
+    if (outcome.hint) void vscode.window.showInformationMessage(`Voice Agent: ${outcome.hint}`)
 
     speaking = true
     readItem.text = "$(stop) Parar lectura"

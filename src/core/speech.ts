@@ -12,6 +12,8 @@ export interface SpeakOptions {
   engine?: EngineId
   rate?: number
   skipCode?: boolean
+  noDownload?: boolean
+  onProgress?: (message: string) => void
 }
 
 export interface SpeakOutcome {
@@ -21,6 +23,8 @@ export interface SpeakOutcome {
   rate: number
   durationMs: number | null
   chunks: number
+  /** Set when the requested engine could not be used. */
+  hint?: string
 }
 
 /**
@@ -38,6 +42,8 @@ export async function speakText(paths: AppPaths, options: SpeakOptions): Promise
     ...(options.engine === undefined ? {} : { engine: options.engine }),
     ...(options.rate === undefined ? {} : { rate: options.rate }),
     ...(options.skipCode === undefined ? {} : { skipCode: options.skipCode }),
+    ...(options.noDownload === undefined ? {} : { noDownload: options.noDownload }),
+    ...(options.onProgress === undefined ? {} : { onProgress: options.onProgress }),
   })
 
   await ensureDir(paths.tempDir)
@@ -55,5 +61,6 @@ export async function speakText(paths: AppPaths, options: SpeakOptions): Promise
     rate: output.rate,
     durationMs: output.result.durationMs,
     chunks: output.chunks,
+    ...(output.hint === undefined ? {} : { hint: output.hint }),
   }
 }

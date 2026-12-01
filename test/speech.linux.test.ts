@@ -31,6 +31,7 @@ describe.skipIf(!hasEspeak)("linux synthesis (espeak-ng)", () => {
     const output = await synthesizeText(paths, adapter, {
       text: "Hola, esto es una prueba.",
       config: { ...DEFAULT_CONFIG, language: "es" },
+      noDownload: true,
     })
 
     expect(output.voice.language).toBe("es")
@@ -48,11 +49,13 @@ describe.skipIf(!hasEspeak)("linux synthesis (espeak-ng)", () => {
     const slow = await synthesizeText(paths, adapter, {
       text: "Una frase para comparar velocidades.",
       config: { ...DEFAULT_CONFIG, language: "es" },
+      noDownload: true,
       rate: 0.6,
     })
     const fast = await synthesizeText(paths, adapter, {
       text: "Una frase para comparar velocidades.",
       config: { ...DEFAULT_CONFIG, language: "es" },
+      noDownload: true,
       rate: 1.5,
     })
 
@@ -66,6 +69,7 @@ describe.skipIf(!hasEspeak)("linux synthesis (espeak-ng)", () => {
     const failure = await synthesizeText(paths, adapter, {
       text: "```js\nconsole.log('hi')\n```",
       config: { ...DEFAULT_CONFIG, language: "es" },
+      noDownload: true,
       skipCode: true,
     }).catch((error: unknown) => error)
 
@@ -79,6 +83,7 @@ describe.skipIf(!hasEspeak)("linux synthesis (espeak-ng)", () => {
     const failure = await synthesizeText(paths, adapter, {
       text: "hola",
       config: { ...DEFAULT_CONFIG, language: "es" },
+      noDownload: true,
       engine: "piper",
     }).catch((error: unknown) => error)
 

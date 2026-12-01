@@ -5,6 +5,12 @@ import type { Config } from "./config.js"
 import { baseLanguage, resolveEngineEngine, resolveLanguage } from "./config.js"
 import { VoiceError } from "./errors.js"
 import { ensureDir, type AppPaths } from "./paths.js"
+import {
+  createPiperAdapter,
+  ensurePiper,
+  ensurePiperVoice,
+  piperVoiceForLanguage,
+} from "./piper.js"
 import { prepareForSpeech } from "./text.js"
 import type { EngineId, PlatformAdapter, SynthResult, Voice } from "./types.js"
 import { defaultVoice, resolveVoice } from "./voices.js"
@@ -41,6 +47,9 @@ export interface SynthesizeInput {
   engine?: EngineId
   rate?: number
   skipCode?: boolean
+  /** Never download piper or a voice; fail/hint instead. */
+  noDownload?: boolean
+  onProgress?: (message: string) => void
 }
 
 export interface SynthesizeOutput {
@@ -49,6 +58,8 @@ export interface SynthesizeOutput {
   language: string
   rate: number
   chunks: number
+  /** Set when the requested engine was not usable and something else ran. */
+  hint?: string
 }
 
 export function clampRate(rate: number): number {
@@ -86,10 +97,8 @@ export async function synthesizeText(
   input: SynthesizeInput,
 ): Promise<SynthesizeOutput> {
   const preference = input.engine ?? input.config.engine
-  const engine = resolveEngineEngine(preference, { piperAvailable: adapter.piper !== undefined })
-  const speech = engine === "piper" ? adapter.piper : adapter.speech
 
-  if (engine === "edge") {
+  if (preference === "edge") {
     throw new VoiceError({
       code: "NO_ENGINE",
       message: "The Edge TTS engine is not available in this version.",
@@ -97,12 +106,45 @@ export async function synthesizeText(
     })
   }
 
+  const language = await resolveSpeechLanguage(adapter, input.config)
+  const downloadsAllowed =
+    input.noDownload !== true && process.env.VOICE_AGENT_NO_DOWNLOAD !== "1"
+
+  let engine = resolveEngineEngine(preference, { piperAvailable: adapter.piper !== undefined })
+  let hint: string | undefined
+
+  // First run: install piper + a voice for the user's language instead of
+  // falling back to espeak/SAPI, which is the difference between "robotic" and
+  // "useful". Explicit --engine system is respected.
+  if (!adapter.piper && (preference === "auto" || preference === "piper")) {
+    const candidate = piperVoiceForLanguage(language)
+
+    if (!candidate) {
+      hint = `No piper voice for "${language}" yet; using the system voice.`
+    } else if (!downloadsAllowed) {
+      hint = "piper is not installed and downloads are disabled; using the system voice."
+    } else {
+      try {
+        input.onProgress?.(`Installing piper and ${candidate.id} (about 90 MB, one time)`)
+        await ensurePiper(paths, progressOptions(input.onProgress))
+        await ensurePiperVoice(paths, candidate.id, progressOptions(input.onProgress))
+        adapter.piper = createPiperAdapter(paths)
+        engine = "piper"
+      } catch (error) {
+        hint = `Could not install piper (${messageOf(error)}); using the system voice.`
+        engine = "system"
+      }
+    }
+  }
+
+  const speech = engine === "piper" ? adapter.piper : adapter.speech
+
   if (!speech) {
     throw new VoiceError({
       code: "NO_ENGINE",
       message: "piper is not installed yet.",
       nextStep:
-        "Run `voice-agent voices install` to download the piper binary and a Spanish voice (~90 MB, one time).",
+        "Run `voice-agent voices install` to download the piper binary and a voice (~90 MB, one time).",
     })
   }
 
@@ -117,7 +159,6 @@ export async function synthesizeText(
     })
   }
 
-  const language = await resolveSpeechLanguage(adapter, input.config)
   const rate = clampRate(input.rate ?? input.config.rate)
 
   const voices = await speech.listVoices()
@@ -145,5 +186,13 @@ export async function synthesizeText(
     outFile,
   })
 
-  return { result, voice, language, rate, chunks: chunks.length }
+  return { result, voice, language, rate, chunks: chunks.length, ...(hint === undefined ? {} : { hint }) }
+}
+
+function progressOptions(onProgress: ((message: string) => void) | undefined) {
+  return onProgress === undefined ? {} : { onProgress }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

@@ -124,7 +124,8 @@ server.registerTool(
     description:
       "Read text aloud with the local system voice. Returns as soon as playback starts (it does not wait), " +
       "so you can call voice_stop later to interrupt it. Use it when the user asks you to read the last " +
-      "answer, read something aloud, or speak a paragraph. Markdown and code fences are removed by default.",
+      "answer, read something aloud, or speak a paragraph. The first call on a machine may download the " +
+      "neural piper voice (~90 MB), which can take a minute. Markdown and code fences are removed by default.",
     inputSchema: {
       text: z.string().min(1).describe("The text to read aloud."),
       voice: z
@@ -154,6 +155,7 @@ server.registerTool(
         ...(args.rate === undefined ? {} : { rate: args.rate }),
         ...(args.engine === undefined ? {} : { engine: args.engine }),
         ...(args.skipCode === undefined ? {} : { skipCode: args.skipCode }),
+        onProgress: log,
       })
 
       return json({
@@ -168,6 +170,7 @@ server.registerTool(
         language: outcome.language,
         rate: outcome.rate,
         durationMs: outcome.durationMs,
+        ...(outcome.hint === undefined ? {} : { hint: outcome.hint }),
       })
     } catch (error) {
       return failure(error)

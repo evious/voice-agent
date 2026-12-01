@@ -12,6 +12,7 @@ import {
   piperBinarySpec,
   piperSampleRate,
   piperVoiceById,
+  piperVoiceForLanguage,
   piperVoiceModelPath,
   sanitizePiperConfig,
 } from "../src/core/piper.js"
@@ -57,8 +58,29 @@ describe("piper catalog", () => {
   })
 })
 
-describe("piper binaries", () => {
-  it("resolves per platform", () => {
+describe("piperVoiceForLanguage", () => {
+  it("picks the preferred voice for Spanish", () => {
+    expect(piperVoiceForLanguage("es")?.id).toBe("es_ES-davefx-medium")
+    expect(piperVoiceForLanguage("es-ES")?.id).toBe("es_ES-davefx-medium")
+  })
+
+  it("picks the preferred voice for English", () => {
+    expect(piperVoiceForLanguage("en")?.id).toBe("en_US-lessac-medium")
+    expect(piperVoiceForLanguage("en_GB")?.id).toBe("en_US-lessac-medium")
+  })
+
+  it("returns nothing for languages without a catalog voice", () => {
+    expect(piperVoiceForLanguage("ja")).toBeUndefined()
+  })
+
+  it("covers every preferred voice in the catalog", () => {
+    for (const id of ["es_ES-davefx-medium", "en_US-lessac-medium"]) {
+      expect(piperVoiceById(id).id).toBe(id)
+    }
+  })
+})
+
+describe("piper binaries", () => {  it("resolves per platform", () => {
     expect(piperBinarySpec("linux", "x64").executable).toBe("piper")
     expect(piperBinarySpec("linux", "arm64").name).toBe("linux-arm64")
     expect(piperBinarySpec("win32", "x64").executable).toBe("piper.exe")

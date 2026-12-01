@@ -25,8 +25,9 @@ server is next.
 | M5 | piper neural voice (offline) | done |
 | M6 | `menu` + config tools in MCP | done |
 | M7 | VS Code extension (status bar) | built, needs field validation |
-| M8 | `setup` + skills for Claude Code, Cursor, Copilot | next |
-| M9 | npm release | **published: 0.1.1** |
+| M8 | Automatic piper install on first use | done |
+| M9 | `setup` + skills for Claude Code, Cursor, Copilot | next |
+| M10 | VS Code Marketplace | planned |
 
 ## VS Code extension
 
@@ -55,12 +56,15 @@ with `code --install-extension voice-agent-0.1.0.vsix`.
 
 ```bash
 npx -y @evious/voice-agent doctor            # what is installed and missing
-npx -y @evious/voice-agent models download   # whisper.cpp + model, ~65 MB, once
-npx -y @evious/voice-agent voices install    # piper + Spanish voice, ~90 MB, once
 npx -y @evious/voice-agent speak --text "Hola, esto es una prueba."
 npx -y @evious/voice-agent dictate           # press Enter to stop, or wait for silence
 npx -y @evious/voice-agent stop              # interrupt playback, from any terminal
 ```
+
+The first `speak` downloads piper and a voice for your language (~90 MB, once);
+the first `dictate` downloads whisper.cpp and its model (~65 MB, once). Both are
+checksum-verified and resumable. `--no-download` (or
+`VOICE_AGENT_NO_DOWNLOAD=1`) turns that off.
 
 Install it globally to drop the `npx`:
 
@@ -175,6 +179,10 @@ WSLg; on Windows it is DirectShow.
   kept. Without that patch piper aborts with "Phonemes must be one codepoint".
 - **`engine: auto`** means "piper if installed, otherwise the system voice",
   so installing a voice is all it takes to upgrade read-aloud.
+- **First run installs the good voice.** `speak` with `engine: auto` downloads
+  piper and the preferred catalog voice for the resolved language (es/en),
+  because falling back to espeak was the single worst first impression. It
+  announces the download and respects `--no-download` / `VOICE_AGENT_NO_DOWNLOAD`.
 - **Recording has two modes**: silence endpointing (for the MCP tool, where
   nobody can press a button) and push-to-talk (`silenceMs: 0`, used by the
   extension). Endpointing assumes speech when the microphone never reported

@@ -88,9 +88,45 @@ export const PIPER_VOICES: readonly PiperVoiceSpec[] = [
     jsonBytes: 4_159,
     jsonSha256: "d9bdfa9ff01eb2bc9e62e7d2593939d1e4c4d8eb7cf75f972731539d12399966",
   },
+  {
+    id: "en_US-lessac-medium",
+    name: "English (US) - lessac, medium",
+    language: "en",
+    dir: "en/en_US/lessac/medium",
+    file: "en_US-lessac-medium",
+    bytes: 63_201_294,
+    sha256: "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f",
+    jsonBytes: 4_885,
+    jsonSha256: "efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0",
+  },
+  {
+    id: "en_GB-alba-medium",
+    name: "English (GB) - alba, medium",
+    language: "en",
+    dir: "en/en_GB/alba/medium",
+    file: "en_GB-alba-medium",
+    bytes: 63_221_984,
+    sha256: "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7",
+    jsonBytes: 6_295,
+    jsonSha256: "ed4b1f015a8aae5eb26d4bdeed7b712c660f5698a0dd954aa6df9c8be60b900b",
+  },
 ]
 
 export const DEFAULT_PIPER_VOICE = "es_ES-davefx-medium"
+
+/** Voice installed automatically per language when piper is missing. */
+const PREFERRED_BY_LANGUAGE: Record<string, string> = {
+  es: "es_ES-davefx-medium",
+  en: "en_US-lessac-medium",
+}
+
+/** Preferred catalog voice for a language, if the catalog covers it. */
+export function piperVoiceForLanguage(language: string): PiperVoiceSpec | undefined {
+  const base = (language.split(/[._-]/)[0] ?? "").toLowerCase()
+  const preferred = PREFERRED_BY_LANGUAGE[base]
+  if (preferred) return PIPER_VOICES.find((voice) => voice.id === preferred)
+  return PIPER_VOICES.find((voice) => voice.language === base)
+}
 
 export function piperBinarySpec(
   platform: NodeJS.Platform = process.platform,

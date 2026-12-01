@@ -35,13 +35,27 @@ export async function runSpeak(args: ParsedArgs, io: Io): Promise<number> {
   const engine = engineFlag(args)
   const rate = numberFlag(args, "--rate")
 
-  const outcome = await speakText(paths, {
-    text,
-    ...(stringFlag(args, "--voice") === undefined ? {} : { voiceId: stringFlag(args, "--voice") }),
-    ...(engine === undefined ? {} : { engine }),
-    ...(rate === undefined ? {} : { rate }),
-    ...(hasFlag(args, "--no-skip-code") ? { skipCode: false } : {}),
-  })
+  let downloading = false
+  const outcome = await (async () => {
+    try {
+      return await speakText(paths, {
+        text,
+        ...(stringFlag(args, "--voice") === undefined ? {} : { voiceId: stringFlag(args, "--voice") }),
+        ...(engine === undefined ? {} : { engine }),
+        ...(rate === undefined ? {} : { rate }),
+        ...(hasFlag(args, "--no-skip-code") ? { skipCode: false } : {}),
+        ...(hasFlag(args, "--no-download") ? { noDownload: true } : {}),
+        onProgress: (message) => {
+          downloading = true
+          io.err(`\r  ${message}`)
+        },
+      })
+    } finally {
+      if (downloading) io.err("\n")
+    }
+  })()
+
+  if (outcome.hint) io.err(`hint: ${outcome.hint}\n`)
 
   const { playback, voice } = outcome
   const record = playback.record
