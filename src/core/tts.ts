@@ -11,21 +11,27 @@ import { defaultVoice, resolveVoice } from "./voices.js"
 
 /** Load the adapter for the current OS. macOS is phase 2. */
 export async function loadPlatformAdapter(paths: AppPaths): Promise<PlatformAdapter> {
+  let adapter: PlatformAdapter
+
   if (process.platform === "linux") {
     const module = await import("../platforms/linux.js")
-    return module.createPlatform()
-  }
-
-  if (process.platform === "win32") {
+    adapter = module.createPlatform()
+  } else if (process.platform === "win32") {
     const module = await import("../platforms/windows.js")
-    return module.createPlatform(paths)
+    adapter = module.createPlatform(paths)
+  } else {
+    throw new VoiceError({
+      code: "UNSUPPORTED",
+      message: `Platform "${process.platform}" is not supported yet.`,
+      nextStep: "Windows and Linux are supported in v0.1; macOS is planned for phase 2.",
+    })
   }
 
-  throw new VoiceError({
-    code: "UNSUPPORTED",
-    message: `Platform "${process.platform}" is not supported yet.`,
-    nextStep: "Windows and Linux are supported in v0.1; macOS is planned for phase 2.",
-  })
+  // A piper adapter is only exposed when it can actually speak.
+  const { createPiperAdapter, isPiperReady } = await import("./piper.js")
+  if (await isPiperReady(paths)) adapter.piper = createPiperAdapter(paths)
+
+  return adapter
 }
 
 export interface SynthesizeInput {
@@ -79,14 +85,24 @@ export async function synthesizeText(
   adapter: PlatformAdapter,
   input: SynthesizeInput,
 ): Promise<SynthesizeOutput> {
-  const engine = input.engine ?? resolveEngineEngine(input.config.engine)
-  if (engine !== "system") {
+  const preference = input.engine ?? input.config.engine
+  const engine = resolveEngineEngine(preference, { piperAvailable: adapter.piper !== undefined })
+  const speech = engine === "piper" ? adapter.piper : adapter.speech
+
+  if (engine === "edge") {
     throw new VoiceError({
       code: "NO_ENGINE",
-      message: `The "${engine}" engine is not available in this version.`,
-      nextStep: engine === "piper"
-        ? "piper arrives in v0.2. For now use `--engine system`."
-        : "Edge TTS is opt-in and arrives in a later milestone.",
+      message: "The Edge TTS engine is not available in this version.",
+      nextStep: "Use `--engine piper` (local neural) or `--engine system`.",
+    })
+  }
+
+  if (!speech) {
+    throw new VoiceError({
+      code: "NO_ENGINE",
+      message: "piper is not installed yet.",
+      nextStep:
+        "Run `voice-agent voices install` to download the piper binary and a Spanish voice (~90 MB, one time).",
     })
   }
 
@@ -104,7 +120,7 @@ export async function synthesizeText(
   const language = await resolveSpeechLanguage(adapter, input.config)
   const rate = clampRate(input.rate ?? input.config.rate)
 
-  const voices = await adapter.speech.listVoices()
+  const voices = await speech.listVoices()
   const requested = input.voiceId ?? input.config.voice ?? undefined
   const voice = requested
     ? resolveVoice(voices, requested)
@@ -121,7 +137,7 @@ export async function synthesizeText(
   await ensureDir(paths.tempDir)
   const outFile = path.join(paths.tempDir, `${randomUUID()}.wav`)
 
-  const result = await adapter.speech.synthesize({
+  const result = await speech.synthesize({
     text: chunks.join(" "),
     voice,
     language,

@@ -59,7 +59,7 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
   const config = await loadConfig(paths)
   await cleanupTempFiles(paths, { maxAgeMs: 60_000 })
 
-  const modelId = options.modelId ?? DEFAULT_MODEL_ID
+  const modelId = options.modelId ?? config.model ?? DEFAULT_MODEL_ID
   const spec = modelById(modelId)
   const noDownload = options.noDownload === true || process.env.VOICE_AGENT_NO_DOWNLOAD === "1"
 

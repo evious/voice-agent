@@ -21,8 +21,11 @@ server is next.
 | M2 | `dictate` with whisper.cpp, models, clipboard | done |
 | M3 | Windows capture (DirectShow) parity | done |
 | M4 | MCP server (`dictate`, `speak`, `stop`, `doctor`) | done |
-| M5 | `setup` + skills for Claude Code, Cursor, Copilot | next |
-| M6 | npm release | planned |
+| M4.1 | Configurable dictation model | done |
+| M5 | piper neural voice (offline) | done |
+| M6 | `menu` + config tools in MCP | done |
+| M7 | `setup` + skills for Claude Code, Cursor, Copilot | next |
+| M8 | npm release | planned |
 
 ## Quick start
 
@@ -36,7 +39,9 @@ node dist/cli.js speak --text "Hola, esto es una prueba."
 node dist/cli.js stop            # interrupt from another terminal
 
 node dist/cli.js models download # whisper.cpp + model, ~65 MB, once
+node dist/cli.js voices install  # piper + Spanish voice, ~90 MB, once
 node dist/cli.js dictate         # press Enter to stop, or wait for silence
+node dist/cli.js menu            # language, engine, voice, model, rate
 ```
 
 Read a file or a pipe:
@@ -54,6 +59,8 @@ cat respuesta.md | node dist/cli.js speak --stdin
 | `dictate` | Record, transcribe with whisper.cpp, optionally copy |
 | `stop` | Kill the active playback (works across processes) |
 | `voices [--language es]` | List installed voices, default marked with `*` |
+| `voices install [id]` | Download piper and a neural voice |
+| `menu` | Interactive settings: language, engine, voice, model, rate, tests |
 | `models [list\|download [id]]` | Manage the whisper.cpp binary and models |
 | `doctor [--fix] [--json]` | Check tools, paths, models and config |
 | `config get` / `set` / `path` | Inspect or change voice, rate, language, `skipCode` |
@@ -73,6 +80,7 @@ the protocol, so every log line goes to stderr.
 | `voice_speak` | Start read-aloud and return immediately, so the agent can keep working. |
 | `voice_stop` | Stop the active playback. Idempotent. |
 | `voice_doctor` | Report engines, voices, models and paths. |
+| `voice_config_get` / `voice_config_set` | Read or change language, engine, voice, model, rate. |
 
 Every tool answers with JSON in a text block. `voice_dictate` returns
 `empty: true` when nothing was heard: that is an answer, not a tool error, so
@@ -130,6 +138,14 @@ WSLg; on Windows it is DirectShow.
 - **Windows capture** uses the DirectShow *alternative name*
   (`@device_cm_...\wave_...`), not the friendly name: on a Spanish Windows the
   friendly name is localized and parsing it is a bug waiting to happen.
+- **piper** is pinned to the last MIT release with standalone binaries
+  (2023.11.14). The maintained fork is GPL-3 and ships Python wheels only.
+  That release rejects phoneme maps with multi-codepoint entries, which every
+  current Spanish voice has (English diphthongs such as `aɪ`), so the voice
+  config is sanitized before use: those keys are dropped, everything else is
+  kept. Without that patch piper aborts with "Phonemes must be one codepoint".
+- **`engine: auto`** means "piper if installed, otherwise the system voice",
+  so installing a voice is all it takes to upgrade read-aloud.
 - `VOICE_AGENT_INPUT=<file.wav>` feeds a file instead of the microphone (in
   real time) and `VOICE_AGENT_PLAYER` replaces the audio player. Both exist for
   tests and headless machines.

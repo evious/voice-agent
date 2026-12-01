@@ -13,8 +13,10 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
 
 import { buildDoctorReport } from "./core/doctor.js"
+import { ConfigSchema, loadConfig, saveConfig } from "./core/config.js"
 import { dictate } from "./core/dictate.js"
 import { toVoiceError } from "./core/errors.js"
+import { modelById } from "./core/models.js"
 import { appPaths } from "./core/paths.js"
 import { currentPlayback, stopPlayback } from "./core/playback.js"
 import { speakText } from "./core/speech.js"
@@ -77,6 +79,10 @@ server.registerTool(
         .boolean()
         .optional()
         .describe("Also copy the transcription to the clipboard."),
+      model: z
+        .string()
+        .optional()
+        .describe("Transcription model id (base-q5_1, small-q5_1, tiny-q5_1). Defaults to the config."),
     },
   },
   async (args) => {
@@ -87,6 +93,7 @@ server.registerTool(
           ...(args.language === undefined ? {} : { language: args.language }),
           maxSeconds: args.maxSeconds ?? 15,
           ...(args.copy === undefined ? {} : { copy: args.copy }),
+          ...(args.model === undefined ? {} : { modelId: args.model }),
         },
         paths,
       )
@@ -127,7 +134,10 @@ server.registerTool(
       engine: z
         .enum(["system", "piper", "edge"])
         .optional()
-        .describe("Speech engine. Only 'system' is available in this version."),
+        .describe(
+          "Speech engine. 'piper' is the local neural voice (install with `voice-agent voices install`), " +
+            "'system' is espeak-ng/SAPI. Defaults to the config, which prefers piper when installed.",
+        ),
       skipCode: z
         .boolean()
         .optional()
@@ -198,6 +208,62 @@ server.registerTool(
     try {
       const paths = appPaths()
       return json(await buildDoctorReport(paths, readVersion()))
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+server.registerTool(
+  "voice_config_get",
+  {
+    title: "Read voice config",
+    description:
+      "Return the current voice-agent configuration: language, speech engine, voice, dictation model, rate " +
+      "and whether code blocks are skipped.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      return json(await loadConfig(appPaths()))
+    } catch (error) {
+      return failure(error)
+    }
+  },
+)
+
+server.registerTool(
+  "voice_config_set",
+  {
+    title: "Change voice config",
+    description:
+      "Update one or more voice settings and persist them. Only pass the keys you want to change; the rest " +
+      "are kept. Use it when the user asks to configure the voice: change language, engine, voice, dictation " +
+      "model (base-q5_1 / small-q5_1 / tiny-q5_1), rate or skipCode. Returns the full configuration.",
+    inputSchema: {
+      language: z.string().optional().describe("'auto' or a base language such as 'es'."),
+      engine: z.enum(["auto", "system", "piper", "edge"]).optional(),
+      voice: z.string().nullable().optional().describe("Voice id, or null for the language default."),
+      model: z.string().optional().describe("Dictation model id."),
+      rate: z.number().min(0.5).max(2).optional(),
+      skipCode: z.boolean().optional(),
+      maxSeconds: z.number().int().min(5).max(300).optional(),
+    },
+  },
+  async (args) => {
+    try {
+      const paths = appPaths()
+      const patch: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(args)) {
+        if (value !== undefined) patch[key] = value
+      }
+
+      if (typeof patch.model === "string") modelById(patch.model)
+
+      const current = await loadConfig(paths)
+      const next = ConfigSchema.parse({ ...current, ...patch })
+      await saveConfig(paths, next)
+      return json(next)
     } catch (error) {
       return failure(error)
     }

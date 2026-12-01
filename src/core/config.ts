@@ -14,6 +14,8 @@ export const ConfigSchema = z.object({
   engine: z.enum(ENGINE_IDS).default("auto"),
   /** Voice id from `voice-agent voices`, or null for the language default. */
   voice: z.string().nullable().default(null),
+  /** Dictation model id; validated against the manifest when used. */
+  model: z.string().min(1).default("base-q5_1"),
   /** 1 = normal speed. */
   rate: z.number().min(0.5).max(2).default(1),
   /** Skip fenced code blocks when reading aloud. */
@@ -111,8 +113,11 @@ export function resolveLanguage(
 }
 
 /** Turn the config/CLI engine preference into a concrete engine. */
-export function resolveEngineEngine(preference: EnginePreference): EngineId {
-  if (preference === "auto" || preference === "system") return "system"
+export function resolveEngineEngine(
+  preference: EnginePreference,
+  options: { piperAvailable?: boolean } = {},
+): EngineId {
+  if (preference === "auto") return options.piperAvailable ? "piper" : "system"
   return preference
 }
 

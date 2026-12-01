@@ -71,6 +71,18 @@ function render(report: DoctorReport, options: DoctorOptions, io: Io): void {
     lines.push("          fix: voice-agent models download")
   }
 
+  lines.push("")
+  lines.push("speech engine")
+  lines.push(
+    `  ${report.piper.binaryInstalled ? "ok     " : "MISSING"} piper        ${report.piper.binary}`,
+  )
+  if (report.piper.voices.length > 0) {
+    lines.push(`  ok      piper voices ${report.piper.voices.join(", ")}`)
+  } else {
+    lines.push("  MISSING piper voices none installed")
+    lines.push("          fix: voice-agent voices install")
+  }
+
   const missing = report.tools.filter((tool) => tool.required && !tool.found)
 
   if (missing.length > 0) {

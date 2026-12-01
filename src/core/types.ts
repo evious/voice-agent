@@ -50,4 +50,6 @@ export interface PlatformAdapter {
   player(file: string): Promise<PlayerCommand>
   /** OS locale, needed when the platform does not set LANG (Windows). */
   locale?: () => Promise<string | undefined>
+  /** Local neural engine, present only when its binary and a voice are installed. */
+  piper?: SpeechAdapter
 }

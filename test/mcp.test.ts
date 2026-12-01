@@ -55,9 +55,11 @@ describe.skipIf(!built)("mcp server", () => {
     await rm(sandbox, { recursive: true, force: true })
   })
 
-  it("advertises the four voice tools", async () => {
+  it("advertises the voice tools", async () => {
     const { tools } = await client.listTools()
     expect(tools.map((tool) => tool.name).sort()).toEqual([
+      "voice_config_get",
+      "voice_config_set",
       "voice_dictate",
       "voice_doctor",
       "voice_speak",

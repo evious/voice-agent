@@ -1,4 +1,4 @@
-import { createInterface } from "node:readline/promises"
+import { createInterface } from "node:readline"
 
 /** Everything a command needs from the outside world, injectable for tests. */
 export interface Io {
@@ -8,33 +8,76 @@ export interface Io {
   isTTY: boolean
   readStdin(): Promise<string>
   confirm(question: string): Promise<boolean>
+  /** Ask for a free-form answer (menu). */
+  ask(question: string): Promise<string>
   /** Resolves when the user presses Enter. Only meaningful on a TTY. */
   waitForEnter(): Promise<void>
 }
 
 export function processIo(): Io {
+  const write = (text: string): void => {
+    process.stdout.write(text)
+  }
+
+  // One readline for the whole session, with a line queue.
+  //
+  // With piped input, readline emits every buffered line immediately; without
+  // the queue, lines that arrive between two questions are lost and the menu
+  // silently ignores them.
+  let reader: ReturnType<typeof createInterface> | undefined
+  let closed = false
+  const buffered: string[] = []
+  let waiter: ((line: string) => void) | undefined
+
+  const iface = (): ReturnType<typeof createInterface> => {
+    if (!reader) {
+      reader = createInterface({ input: process.stdin, terminal: Boolean(process.stdin.isTTY) })
+      reader.on("line", (line) => {
+        if (waiter) {
+          const resolve = waiter
+          waiter = undefined
+          resolve(line)
+        } else {
+          buffered.push(line)
+        }
+      })
+      reader.once("close", () => {
+        closed = true
+        if (waiter) {
+          const resolve = waiter
+          waiter = undefined
+          resolve("")
+        }
+      })
+    }
+    return reader
+  }
+
+  const nextLine = async (): Promise<string> => {
+    const queued = buffered.shift()
+    if (queued !== undefined) return queued
+    if (closed) return ""
+    iface()
+    return await new Promise<string>((resolve) => {
+      waiter = resolve
+    })
+  }
+
+  const ask = async (prompt: string): Promise<string> => {
+    write(prompt)
+    return await nextLine()
+  }
+
   return {
-    out: (text) => process.stdout.write(text),
+    out: write,
     err: (text) => process.stderr.write(text),
     env: process.env,
     isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
     readStdin: async () => await readAll(process.stdin),
-    confirm: async (question) => {
-      const rl = createInterface({ input: process.stdin, output: process.stdout })
-      try {
-        const answer = await rl.question(question)
-        return /^y(es)?$/i.test(answer.trim())
-      } finally {
-        rl.close()
-      }
-    },
+    confirm: async (prompt) => /^y(es)?$/i.test((await ask(prompt)).trim()),
+    ask,
     waitForEnter: async () => {
-      const rl = createInterface({ input: process.stdin, output: process.stdout })
-      try {
-        await new Promise<void>((resolve) => rl.once("line", () => resolve()))
-      } finally {
-        rl.close()
-      }
+      await nextLine()
     },
   }
 }

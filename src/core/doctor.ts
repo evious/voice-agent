@@ -1,7 +1,9 @@
 import { stat } from "node:fs/promises"
 
 import { collectTools, type ToolReport } from "./deps.js"
+import { loadConfig } from "./config.js"
 import { binaryPath, isFileOfSize, modelById, modelPath, DEFAULT_MODEL_ID } from "./models.js"
+import { installedPiperVoices, isPiperInstalled, piperBinaryPath } from "./piper.js"
 import type { AppPaths } from "./paths.js"
 
 export interface DictationStatus {
@@ -10,6 +12,12 @@ export interface DictationStatus {
   model: string
   modelInstalled: boolean
   modelPath: string
+}
+
+export interface PiperStatus {
+  binary: string
+  binaryInstalled: boolean
+  voices: string[]
 }
 
 export interface DoctorReport {
@@ -22,12 +30,21 @@ export interface DoctorReport {
   configExists: boolean
   tools: ToolReport[]
   dictation: DictationStatus
+  piper: PiperStatus
 }
 
 /** Everything `voice-agent doctor` and the `voice_doctor` tool report. */
 export async function buildDoctorReport(paths: AppPaths, version: string): Promise<DoctorReport> {
   const tools = await collectTools()
-  const modelSpec = modelById(DEFAULT_MODEL_ID)
+
+  let configuredModel = DEFAULT_MODEL_ID
+  try {
+    configuredModel = (await loadConfig(paths)).model
+  } catch {
+    // An invalid config must not break the doctor: report the default.
+  }
+
+  const modelSpec = modelById(configuredModel)
   const binary = binaryPath(paths)
   const model = modelPath(paths, modelSpec.id)
 
@@ -46,6 +63,11 @@ export async function buildDoctorReport(paths: AppPaths, version: string): Promi
       model: modelSpec.id,
       modelInstalled: await isFileOfSize(model, modelSpec.bytes),
       modelPath: model,
+    },
+    piper: {
+      binary: piperBinaryPath(paths),
+      binaryInstalled: await isPiperInstalled(paths),
+      voices: (await installedPiperVoices(paths)).map((voice) => voice.id),
     },
   }
 

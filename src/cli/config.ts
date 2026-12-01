@@ -2,6 +2,7 @@ import type { z } from "zod"
 
 import { ConfigSchema, DEFAULT_CONFIG, loadConfig, saveConfig } from "../core/config.js"
 import { VoiceError } from "../core/errors.js"
+import { modelById } from "../core/models.js"
 import { appPaths } from "../core/paths.js"
 import { hasFlag, type ParsedArgs } from "./args.js"
 import type { Io } from "./io.js"
@@ -50,6 +51,9 @@ export async function runConfig(args: ParsedArgs, io: Io): Promise<number> {
         nextStep: parsed.error.issues.map((issue) => issue.message).join("; "),
       })
     }
+
+    // Catch typos in model ids before they fail a minute later, mid-dictation.
+    if (key === "model" && typeof parsed.data === "string") modelById(parsed.data)
 
     const current = await loadConfig(paths)
     const next = ConfigSchema.parse({ ...current, [key]: parsed.data })

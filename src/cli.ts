@@ -7,6 +7,7 @@ import { parseArgs, hasFlag } from "./cli/args.js"
 import { runConfig } from "./cli/config.js"
 import { runDictate } from "./cli/dictate.js"
 import { runDoctor } from "./cli/doctor.js"
+import { runMenu } from "./cli/menu.js"
 import { runModels } from "./cli/models.js"
 import { runSpeak, runStop, runVoices } from "./cli/speech.js"
 import { formatVoiceError, isVoiceError } from "./core/errors.js"
@@ -26,9 +27,11 @@ Speech:
 Dictation:
   dictate                     Record and transcribe (press Enter to stop)
   models [list|download [id]] Manage whisper.cpp and its models
+  voices install [id]         Download the piper binary and a neural voice
 
 Setup:
   doctor [--fix] [--json]     Check platform, paths and external tools
+  menu                        Change language, engine, voice, model, rate
   config get                  Print the effective configuration
   config set <key> <value>    Change a value (voice, rate, language, ...)
   config path                 Print the config file path
@@ -97,6 +100,8 @@ async function main(argv: string[]): Promise<number> {
       return await runDictate(args, io)
     case "models":
       return await runModels(args, io)
+    case "menu":
+      return await runMenu(args, io)
     case "stop":
       return await runStop(args, io)
     case "voices":

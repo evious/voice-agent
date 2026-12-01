@@ -33,6 +33,7 @@ describe("defaults", () => {
       language: "auto",
       engine: "auto",
       voice: null,
+      model: "base-q5_1",
       rate: 1,
       skipCode: true,
       maxSeconds: 60,
@@ -135,5 +136,14 @@ describe("engine preference", () => {
     expect(resolveEngineEngine("system")).toBe("system")
     expect(resolveEngineEngine("piper")).toBe("piper")
     expect(resolveEngineEngine("edge")).toBe("edge")
+  })
+
+  it("prefers piper for auto when it is installed", () => {
+    expect(resolveEngineEngine("auto", { piperAvailable: true })).toBe("piper")
+    expect(resolveEngineEngine("auto", { piperAvailable: false })).toBe("system")
+  })
+
+  it("respects an explicit system choice even with piper installed", () => {
+    expect(resolveEngineEngine("system", { piperAvailable: true })).toBe("system")
   })
 })
