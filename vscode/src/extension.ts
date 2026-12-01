@@ -249,8 +249,11 @@ async function insertText(text: string, s: Strings): Promise<void> {
 
   if (mode === "chat") {
     try {
-      await vscode.env.clipboard.writeText(text)
+      // Open first: focusInput alone can silently no-op when the chat view is
+      // closed, and the paste then lands in the editor.
+      await vscode.commands.executeCommand("workbench.action.chat.open")
       await vscode.commands.executeCommand("workbench.action.chat.focusInput")
+      await vscode.env.clipboard.writeText(text)
       await vscode.commands.executeCommand("editor.action.clipboardPasteAction")
       return
     } catch {

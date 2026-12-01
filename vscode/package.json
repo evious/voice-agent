@@ -2,7 +2,7 @@
   "name": "voice-agent",
   "displayName": "Voice Agent",
   "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "evious",
   "license": "MIT",
   "engines": {
