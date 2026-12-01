@@ -84,6 +84,14 @@ server.registerTool(
         .string()
         .optional()
         .describe("Transcription model id (base-q5_1, small-q5_1, tiny-q5_1). Defaults to the config."),
+      asr: z
+        .enum(["whisper", "nemotron"])
+        .optional()
+        .describe(
+          "Speech-to-text engine. 'nemotron' is NVIDIA's multilingual streaming model: faster, " +
+            "adds punctuation and capitalization, but needs a ~750 MB model on first use. " +
+            "Defaults to the config (whisper).",
+        ),
     },
   },
   async (args) => {
@@ -95,6 +103,7 @@ server.registerTool(
           maxSeconds: args.maxSeconds ?? 15,
           ...(args.copy === undefined ? {} : { copy: args.copy }),
           ...(args.model === undefined ? {} : { modelId: args.model }),
+          ...(args.asr === undefined ? {} : { asr: args.asr }),
         },
         paths,
       )
@@ -103,6 +112,7 @@ server.registerTool(
         text: result.text,
         language: result.language,
         model: result.model,
+        asr: result.asr,
         recordingMs: result.recordingMs,
         transcribeMs: result.transcribeMs,
         copied: result.copied,

@@ -17,6 +17,7 @@ export async function runDictate(args: ParsedArgs, io: Io): Promise<number> {
         language: stringFlag(args, "--language", "-l"),
         maxSeconds: numberFlag(args, "--max-seconds"),
         modelId: stringFlag(args, "--model"),
+        asr: asrFlag(args),
         copy: hasFlag(args, "--copy") ? true : hasFlag(args, "--no-copy") ? false : undefined,
         noDownload: hasFlag(args, "--no-download"),
         onProgress: progress.report,
@@ -45,6 +46,7 @@ export async function runDictate(args: ParsedArgs, io: Io): Promise<number> {
             text: result.text,
             language: result.language,
             model: result.model,
+            asr: result.asr,
             audioDurationMs: result.audioDurationMs,
             transcribeMs: result.transcribeMs,
             copied: result.copied,
@@ -76,4 +78,17 @@ function progressReporter(io: Io): { report: (message: string) => void; finish: 
       if (active) io.err("\n")
     },
   }
+}
+
+function asrFlag(args: ParsedArgs): "whisper" | "nemotron" | undefined {
+  const value = stringFlag(args, "--asr")
+  if (value === undefined) return undefined
+  if (value !== "whisper" && value !== "nemotron") {
+    throw new VoiceError({
+      code: "CONFIG",
+      message: `Unknown ASR engine "${value}".`,
+      nextStep: "Use `--asr whisper` or `--asr nemotron`.",
+    })
+  }
+  return value
 }

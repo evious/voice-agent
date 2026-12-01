@@ -28,6 +28,7 @@ server is next.
 | M8 | Automatic piper install on first use | done |
 | M9 | `setup` + skills for Claude Code, Cursor, Copilot | next |
 | M10 | VS Code Marketplace | planned |
+| M11 | Nemotron ASR engine (opt-in) | in progress |
 
 ## VS Code extension
 
@@ -91,12 +92,30 @@ cat respuesta.md | voice-agent speak --stdin
 | `voices install [id]` | Download piper and a neural voice |
 | `menu` | Interactive settings: language, engine, voice, model, rate, tests |
 | `models [list\|download [id]]` | Manage the whisper.cpp binary and models |
-| `doctor [--fix] [--json]` | Check tools, paths, models and config |
-| `config get` / `set` / `path` | Inspect or change voice, rate, language, `skipCode` |
+| `doctor [--fix] [--json]` | Check tools, paths, models and config || `config get` / `set` / `path` | Inspect or change voice, rate, language, `skipCode` |
 
 Useful flags: `--voice <id>`, `--rate 0.5..2`, `--engine system`,
-`--model base-q5_1`, `--max-seconds 60`, `--copy`, `--no-download`,
-`--no-skip-code`, `--wait`, `--json`.
+`--model base-q5_1`, `--asr whisper|nemotron`, `--max-seconds 60`, `--copy`,
+`--no-download`, `--no-skip-code`, `--wait`, `--json`.
+
+### Two dictation engines
+
+| | `whisper` (default) | `nemotron` |
+| --- | --- | --- |
+| Model | whisper.cpp, 32–181 MB | Nemotron 3.5 ASR 0.6B, 750 MB |
+| Speed (5 s clip, CPU) | ~3 s | **~0.8 s** |
+| Punctuation & capitals | no | **yes** |
+| Languages | 99 | 28 locale tags |
+
+```bash
+voice-agent dictate --asr nemotron
+voice-agent config set asr nemotron
+```
+
+Nemotron runs through `transcribe.cpp`. That project publishes libraries and
+Python wheels but no CLI, so the binary is built by
+`.github/workflows/native.yml` and attached to a `native-transcribe-*` release;
+the app downloads it with a pinned hash, like whisper.cpp.
 
 ## MCP server
 

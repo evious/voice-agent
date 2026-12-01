@@ -16,6 +16,8 @@ export const ConfigSchema = z.object({
   voice: z.string().nullable().default(null),
   /** Dictation model id; validated against the manifest when used. */
   model: z.string().min(1).default("base-q5_1"),
+  /** Speech-to-text engine for dictation. */
+  asr: z.enum(["whisper", "nemotron"]).default("whisper"),
   /** 1 = normal speed. */
   rate: z.number().min(0.5).max(2).default(1),
   /** Skip fenced code blocks when reading aloud. */

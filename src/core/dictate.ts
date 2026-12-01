@@ -3,7 +3,7 @@ import { rm, stat } from "node:fs/promises"
 import path from "node:path"
 
 import { copyToClipboard } from "./clipboard.js"
-import { loadConfig } from "./config.js"
+import { loadConfig, resolveLanguage } from "./config.js"
 import { VoiceError } from "./errors.js"
 import {
   DEFAULT_MODEL_ID,
@@ -14,6 +14,16 @@ import {
   modelById,
   modelPath,
 } from "./models.js"
+import {
+  NEMOTRON_MODEL,
+  ensureNemotronBinary,
+  ensureNemotronModel,
+  isNemotronInstalled,
+  isNemotronModelInstalled,
+  nemotronBinaryPath,
+  nemotronModelPath,
+  transcribeWithNemotron,
+} from "./nemotron.js"
 import { ensureAppDirs, type AppPaths } from "./paths.js"
 import { cleanupTempFiles } from "./playback.js"
 import { detectCaptureSource, startRecording } from "./record.js"
@@ -23,6 +33,8 @@ export interface DictateOptions {
   language?: string
   maxSeconds?: number
   modelId?: string
+  /** Speech-to-text engine; defaults to the config. */
+  asr?: "whisper" | "nemotron"
   /** Copy the result to the clipboard. Defaults to the config (`insert: copy`). */
   copy?: boolean
   /** Never download anything; fail with a clear error instead. */
@@ -38,6 +50,7 @@ export interface DictateResult {
   text: string
   language: string
   model: string
+  asr: "whisper" | "nemotron"
   recordingMs: number
   audioDurationMs: number | null
   transcribeMs: number
@@ -61,15 +74,26 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
 
   const modelId = options.modelId ?? config.model ?? DEFAULT_MODEL_ID
   const spec = modelById(modelId)
+  const asr = options.asr ?? config.asr
   const noDownload = options.noDownload === true || process.env.VOICE_AGENT_NO_DOWNLOAD === "1"
 
   const progress = options.onProgress
 
-  await ensureBinaryOrExplain(paths, noDownload, progress)
-  await ensureModelOrExplain(paths, modelId, noDownload, progress)
+  // Only install the engine that will actually run: whisper and Nemotron have
+  // separate binaries and models, and nobody wants both.
+  let binary = ""
+  let model = ""
 
-  const binary = binaryPath(paths)
-  const model = modelPath(paths, modelId)
+  if (asr === "nemotron") {
+    await ensureNemotronOrExplain(paths, noDownload, progress)
+    await ensureNemotronModelOrExplain(paths, noDownload, progress)
+  } else {
+    await ensureBinaryOrExplain(paths, noDownload, progress)
+    await ensureModelOrExplain(paths, modelId, noDownload, progress)
+    binary = binaryPath(paths)
+    model = modelPath(paths, modelId)
+  }
+
   const language = options.language ?? config.language ?? "auto"
   const maxSeconds = options.maxSeconds ?? config.maxSeconds
 
@@ -99,11 +123,26 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
     const recording = await recorder.done
     recordingMs = recording.durationMs
 
-    const result = await transcribeAudio({ audio: outFile, model, binary, language })
-    text = result.text
-    detectedLanguage = result.language
-    transcribeMs = result.durationMs
-    audioDurationMs = result.audioDurationMs
+    if (asr === "nemotron") {
+      const nemotronBinary = await ensureNemotronOrExplain(paths, noDownload, progress)
+      const nemotronModel = await ensureNemotronModelOrExplain(paths, noDownload, progress)
+      const result = await transcribeWithNemotron({
+        audio: outFile,
+        model: nemotronModel,
+        binary: nemotronBinary,
+        language: language === "auto" ? resolveLanguage(config, process.env) : language,
+      })
+      text = result.text
+      detectedLanguage = result.language
+      transcribeMs = result.durationMs
+      audioDurationMs = result.audioDurationMs
+    } else {
+      const result = await transcribeAudio({ audio: outFile, model, binary, language })
+      text = result.text
+      detectedLanguage = result.language
+      transcribeMs = result.durationMs
+      audioDurationMs = result.audioDurationMs
+    }
   } finally {
     // The audio never outlives the transcription.
     await rm(outFile, { force: true }).catch(() => {})
@@ -132,7 +171,8 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
   return {
     text,
     language: detectedLanguage,
-    model: spec.id,
+    model: asr === "nemotron" ? NEMOTRON_MODEL.id : spec.id,
+    asr,
     recordingMs,
     audioDurationMs,
     transcribeMs,
@@ -186,4 +226,44 @@ async function nonEmptyFile(file: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+async function ensureNemotronOrExplain(
+  paths: AppPaths,
+  noDownload: boolean,
+  onProgress: ((message: string) => void) | undefined,
+): Promise<string> {
+  const target = nemotronBinaryPath(paths)
+  if (await isNemotronInstalled(paths)) return target
+
+  if (noDownload) {
+    throw new VoiceError({
+      code: "NO_ENGINE",
+      message: "The Nemotron engine is not installed and downloads are disabled.",
+      nextStep: "Run `voice-agent models download nemotron` or set `asr` back to whisper.",
+    })
+  }
+
+  onProgress?.("Installing the Nemotron engine (about 2 MB, one time)")
+  return await ensureNemotronBinary(paths, onProgress === undefined ? {} : { onProgress })
+}
+
+async function ensureNemotronModelOrExplain(
+  paths: AppPaths,
+  noDownload: boolean,
+  onProgress: ((message: string) => void) | undefined,
+): Promise<string> {
+  const target = nemotronModelPath(paths)
+  if (await isNemotronModelInstalled(paths)) return target
+
+  if (noDownload) {
+    throw new VoiceError({
+      code: "NO_MODEL",
+      message: "The Nemotron model is not installed and downloads are disabled.",
+      nextStep: "Run `voice-agent models download nemotron` first.",
+    })
+  }
+
+  onProgress?.("Downloading the Nemotron model (about 750 MB, one time)")
+  return await ensureNemotronModel(paths, onProgress === undefined ? {} : { onProgress })
 }

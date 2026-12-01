@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises"
 import { collectTools, type ToolReport } from "./deps.js"
 import { loadConfig } from "./config.js"
 import { binaryPath, isFileOfSize, modelById, modelPath, DEFAULT_MODEL_ID } from "./models.js"
+import { isNemotronInstalled, isNemotronModelInstalled, nemotronBinaryPath, nemotronModelPath } from "./nemotron.js"
 import { installedPiperVoices, isPiperInstalled, piperBinaryPath } from "./piper.js"
 import type { AppPaths } from "./paths.js"
 
@@ -12,6 +13,13 @@ export interface DictationStatus {
   model: string
   modelInstalled: boolean
   modelPath: string
+  engine: "whisper" | "nemotron"
+  nemotron: {
+    binary: string
+    binaryInstalled: boolean
+    model: string
+    modelInstalled: boolean
+  }
 }
 
 export interface PiperStatus {
@@ -38,8 +46,11 @@ export async function buildDoctorReport(paths: AppPaths, version: string): Promi
   const tools = await collectTools()
 
   let configuredModel = DEFAULT_MODEL_ID
+  let configuredAsr: "whisper" | "nemotron" = "whisper"
   try {
-    configuredModel = (await loadConfig(paths)).model
+    const config = await loadConfig(paths)
+    configuredModel = config.model
+    configuredAsr = config.asr
   } catch {
     // An invalid config must not break the doctor: report the default.
   }
@@ -63,6 +74,13 @@ export async function buildDoctorReport(paths: AppPaths, version: string): Promi
       model: modelSpec.id,
       modelInstalled: await isFileOfSize(model, modelSpec.bytes),
       modelPath: model,
+      engine: configuredAsr,
+      nemotron: {
+        binary: nemotronBinaryPath(paths),
+        binaryInstalled: await isNemotronInstalled(paths),
+        model: "nemotron q8_0",
+        modelInstalled: await isNemotronModelInstalled(paths),
+      },
     },
     piper: {
       binary: piperBinaryPath(paths),

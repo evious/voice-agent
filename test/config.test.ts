@@ -34,6 +34,7 @@ describe("defaults", () => {
       engine: "auto",
       voice: null,
       model: "base-q5_1",
+      asr: "whisper",
       rate: 1,
       skipCode: true,
       silenceMs: 1_500,

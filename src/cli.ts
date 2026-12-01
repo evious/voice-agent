@@ -44,6 +44,7 @@ Options:
   --engine system             Speech engine (piper/edge arrive later)
   --rate <n>                  Speed, 0.5 to 2 (default 1)
   --model <id>                Dictation model (default base-q5_1)
+  --asr whisper|nemotron      Speech-to-text engine (default whisper)
   --max-seconds <n>           Dictation limit (default 60)
   --copy / --no-copy          Copy dictation to the clipboard
   --no-download               Never download models or binaries

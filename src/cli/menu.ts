@@ -34,11 +34,12 @@ export async function runMenu(_args: ParsedArgs, io: Io): Promise<number> {
     io.out(`  2  engine        ${config.engine}  (${engine})\n`)
     io.out(`  3  voice         ${config.voice ?? "(default)"}\n`)
     io.out(`  4  dictation     ${config.model}\n`)
-    io.out(`  5  rate          ${config.rate}\n`)
-    io.out(`  6  skipCode      ${config.skipCode ? "yes" : "no"}\n`)
-    io.out(`  7  install voices/models\n`)
-    io.out(`  8  test voice\n`)
-    io.out(`  9  test dictation\n`)
+    io.out(`  5  asr           ${config.asr}\n`)
+    io.out(`  6  rate          ${config.rate}\n`)
+    io.out(`  7  skipCode      ${config.skipCode ? "yes" : "no"}\n`)
+    io.out(`  8  install voices/models\n`)
+    io.out(`  9  test voice\n`)
+    io.out(`  10 test dictation\n`)
     io.out(`  0  exit\n\n`)
 
     const choice = (await io.ask("option> ")).trim()
@@ -65,20 +66,25 @@ export async function runMenu(_args: ParsedArgs, io: Io): Promise<number> {
           await chooseModel(config, io, paths, async (model) => await save({ model }))
           break
         case "5": {
+          const value = (await io.ask(`asr [whisper, nemotron] (${config.asr}): `)).trim()
+          if (value === "whisper" || value === "nemotron") await save({ asr: value })
+          break
+        }
+        case "6": {
           const value = Number((await io.ask(`rate 0.5-2 (${config.rate}): `)).trim())
           if (Number.isFinite(value) && value >= 0.5 && value <= 2) await save({ rate: value })
           break
         }
-        case "6":
+        case "7":
           await save({ skipCode: !config.skipCode })
           break
-        case "7":
+        case "8":
           await installSomething(io, paths)
           break
-        case "8":
+        case "9":
           await testVoice(io, paths)
           break
-        case "9":
+        case "10":
           await testDictation(io)
           break
         default:

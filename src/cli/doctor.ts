@@ -60,7 +60,7 @@ function render(report: DoctorReport, options: DoctorOptions, io: Io): void {
   lines.push("  * = required on this platform")
 
   lines.push("")
-  lines.push("dictation")
+  lines.push(`dictation (asr: ${report.dictation.engine})`)
   lines.push(
     `  ${report.dictation.binaryInstalled ? "ok     " : "MISSING"} whisper-cli  ${report.dictation.binary}`,
   )
@@ -69,6 +69,18 @@ function render(report: DoctorReport, options: DoctorOptions, io: Io): void {
   )
   if (!report.dictation.binaryInstalled || !report.dictation.modelInstalled) {
     lines.push("          fix: voice-agent models download")
+  }
+
+  lines.push("")
+  lines.push("  nemotron (--asr nemotron)")
+  lines.push(
+    `  ${report.dictation.nemotron.binaryInstalled ? "ok     " : "MISSING"} transcribe-cli  ${report.dictation.nemotron.binary}`,
+  )
+  lines.push(
+    `  ${report.dictation.nemotron.modelInstalled ? "ok     " : "MISSING"} nemotron model  (about 750 MB)`,
+  )
+  if (!report.dictation.nemotron.binaryInstalled || !report.dictation.nemotron.modelInstalled) {
+    lines.push("          note: downloads on first use with --asr nemotron")
   }
 
   lines.push("")

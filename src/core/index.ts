@@ -154,3 +154,20 @@ export {
   latestCopilotAnswer,
   parseTranscript,
 } from "./transcript.js"
+
+export {
+  NEMOTRON_MODEL,
+  ensureNemotronBinary,
+  ensureNemotronModel,
+  isNemotronInstalled,
+  isNemotronModelInstalled,
+  isNemotronReady,
+  nemotronBinaryPath,
+  nemotronBinarySpec,
+  nemotronLanguage,
+  nemotronModelPath,
+  parseNemotronOutput,
+  transcribeWithNemotron,
+  type NemotronBinarySpec,
+  type NemotronTranscribeOptions,
+} from "./nemotron.js"
