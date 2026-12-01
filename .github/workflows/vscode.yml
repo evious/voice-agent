@@ -44,11 +44,12 @@ jobs:
         id: meta
         run: |
           VERSION=$(node -p "require('./vscode/package.json').version")
+          NAME=$(node -p "require('./vscode/package.json').name")
           TAG="${{ inputs.tag }}"
           if [ -z "$TAG" ]; then TAG="vscode-v${VERSION}"; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "file=vscode/voice-agent-${VERSION}.vsix" >> "$GITHUB_OUTPUT"
+          echo "file=vscode/${NAME}-${VERSION}.vsix" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         env:

@@ -56,11 +56,11 @@ does not overwrite what you already typed.
 ```bash
 cd vscode
 npm install
-npm run package        # -> voice-agent-0.1.0.vsix
+npm run package        # -> local-voice-agent-<version>.vsix
 ```
 
 Then install the `.vsix` from the Extensions view (⋯ → Install from VSIX) or
-with `code --install-extension voice-agent-0.1.0.vsix`.
+with `code --install-extension local-voice-agent-<version>.vsix`.
 
 ## Quick start
 
