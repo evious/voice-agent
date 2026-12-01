@@ -1,4 +1,6 @@
 import { stat } from "node:fs/promises"
+import { readFile, writeFile, copyFile } from "node:fs/promises"
+import os from "node:os"
 import path from "node:path"
 
 import { commandExists, exec } from "./exec.js"
@@ -82,6 +84,153 @@ export interface InstallExtensionResult {
   ok: boolean
   cli: string
   output: string
+}
+
+export interface McpServerConfig {
+  type: "stdio"
+  command: string
+  args: string[]
+}
+
+/** How Copilot (and any VS Code MCP client) should launch the server. */
+export function voiceAgentMcpServer(): McpServerConfig {
+  return {
+    type: "stdio",
+    command: "npx",
+    args: ["-y", "--package", "@evious/voice-agent", "voice-agent-mcp"],
+  }
+}
+
+/**
+ * User-level `mcp.json` locations. The remote server keeps its own user
+ * profile, so a WSL window reads `~/.vscode-server/data/User/mcp.json`, not the
+ * Windows one.
+ */
+export function userMcpCandidates(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  homedir: string = os.homedir(),
+): string[] {
+  if (platform === "win32") {
+    const appData = env.APPDATA ?? path.win32.join(homedir, "AppData", "Roaming")
+    return [
+      path.win32.join(appData, "Code", "User", "mcp.json"),
+      path.win32.join(appData, "Code - Insiders", "User", "mcp.json"),
+    ]
+  }
+
+  if (platform === "darwin") {
+    return [
+      path.posix.join(homedir, "Library", "Application Support", "Code", "User", "mcp.json"),
+      path.posix.join(homedir, "Library", "Application Support", "Code - Insiders", "User", "mcp.json"),
+    ]
+  }
+
+  return [
+    path.posix.join(homedir, ".vscode-server", "data", "User", "mcp.json"),
+    path.posix.join(homedir, ".config", "Code", "User", "mcp.json"),
+    path.posix.join(homedir, ".config", "Code - Insiders", "User", "mcp.json"),
+  ]
+}
+
+export interface McpMergeResult {
+  config: Record<string, unknown>
+  changed: boolean
+}
+
+/** Add or replace one server without touching the others. */
+export function mergeMcpConfig(
+  existing: unknown,
+  name: string,
+  server: McpServerConfig,
+): McpMergeResult {
+  const document =
+    typeof existing === "object" && existing !== null && !Array.isArray(existing)
+      ? (JSON.parse(JSON.stringify(existing)) as Record<string, unknown>)
+      : {}
+
+  const servers =
+    typeof document.servers === "object" && document.servers !== null && !Array.isArray(document.servers)
+      ? (document.servers as Record<string, unknown>)
+      : {}
+
+  const current = servers[name]
+  if (JSON.stringify(current) === JSON.stringify(server)) {
+    document.servers = servers
+    return { config: document, changed: false }
+  }
+
+  servers[name] = server
+  document.servers = servers
+  return { config: document, changed: true }
+}
+
+export interface EnsureMcpResult {
+  path?: string
+  changed: boolean
+  backup?: string
+}
+
+/** First existing user profile, so callers can report the path up front. */
+export async function resolveUserMcpPath(
+  candidates: string[] = userMcpCandidates(),
+): Promise<string | undefined> {
+  for (const candidate of candidates) {
+    try {
+      const info = await stat(path.dirname(candidate))
+      if (info.isDirectory()) return candidate
+    } catch {
+      // Not installed with this flavour.
+    }
+  }
+  return undefined
+}
+
+/**
+ * Write the user-level MCP config. An empty file (VS Code creates one) and a
+ * missing file are both treated as "no servers yet".
+ */
+export async function ensureUserMcpConfig(
+  name: string,
+  server: McpServerConfig,
+  options: { dryRun?: boolean; candidates?: string[] } = {},
+): Promise<EnsureMcpResult> {
+  const target =
+    options.candidates === undefined
+      ? await resolveUserMcpPath()
+      : await resolveUserMcpPath(options.candidates)
+
+  if (!target) return { changed: false }
+
+  let raw = ""
+  try {
+    raw = await readFile(target, "utf8")
+  } catch {
+    raw = ""
+  }
+
+  let existing: unknown = {}
+  if (raw.trim()) {
+    try {
+      existing = JSON.parse(raw)
+    } catch {
+      return { path: target, changed: false }
+    }
+  }
+
+  const merged = mergeMcpConfig(existing, name, server)
+  if (!merged.changed) return { path: target, changed: false }
+
+  if (options.dryRun) return { path: target, changed: true }
+
+  let backup: string | undefined
+  if (raw.trim()) {
+    backup = `${target}.bak-${new Date().toISOString().replace(/[:.]/g, "-")}`
+    await copyFile(target, backup)
+  }
+
+  await writeFile(target, `${JSON.stringify(merged.config, null, 2)}\n`, "utf8")
+  return { path: target, changed: true, ...(backup === undefined ? {} : { backup }) }
 }
 
 /**

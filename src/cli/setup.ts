@@ -30,8 +30,11 @@ import {
   VSIX_FILE,
   VSIX_SHA256,
   VSIX_URL,
+  ensureUserMcpConfig,
   findCodeCli,
   installExtension,
+  resolveUserMcpPath,
+  voiceAgentMcpServer,
 } from "../core/vscode.js"
 import { hasFlag, type ParsedArgs } from "./args.js"
 import type { Io } from "./io.js"
@@ -74,7 +77,13 @@ export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
   if (!hasPiperVoice && voice) plan.push(`piper + ${voice.id} (~90 MB)`)
 
   const cli = await findCodeCli(process.platform, io.env)
+  const mcpPath = await resolveUserMcpPath()
   plan.push(cli ? `VS Code extension (${VSIX_FILE})` : `VS Code extension (${VSIX_FILE}, manual: code CLI not found)`)
+  plan.push(
+    mcpPath
+      ? `MCP server for Copilot in ${mcpPath}`
+      : "MCP server (VS Code user profile not found; open VS Code once and rerun)",
+  )
 
   io.out(`voice-agent setup (${language})\n\n`)
   for (const item of plan) io.out(`  - ${item}\n`)
@@ -126,6 +135,15 @@ export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
     io.out(`extension installed with ${result.cli}\n`)
   } else {
     io.out(`VS Code CLI not found. Install the extension manually:\n  code --install-extension "${vsix}"\n`)
+  }
+
+  const mcp = await ensureUserMcpConfig("voice-agent", voiceAgentMcpServer(), { dryRun })
+  if (mcp.changed && mcp.path) {
+    io.out(`MCP server registered in ${mcp.path}${mcp.backup === undefined ? "" : ` (backup: ${mcp.backup})`}\n`)
+  } else if (mcp.path) {
+    io.out(`MCP server already configured in ${mcp.path}\n`)
+  } else {
+    io.err("warning: VS Code user profile not found; open VS Code once and rerun setup\n")
   }
 
   io.out("\nready. Reload VS Code (Ctrl+Shift+P -> Reload Window).\n")

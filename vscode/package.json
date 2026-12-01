@@ -2,15 +2,19 @@
   "name": "voice-agent",
   "displayName": "Voice Agent",
   "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "evious",
   "license": "MIT",
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Other"],
+  "categories": [
+    "Other"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
       {
@@ -30,6 +34,12 @@
         "title": "Stop speaking",
         "category": "Voice Agent",
         "icon": "$(stop)"
+      },
+      {
+        "command": "voiceAgent.settings",
+        "title": "Settings",
+        "category": "Voice Agent",
+        "icon": "$(settings-gear)"
       }
     ],
     "configuration": {
@@ -37,7 +47,11 @@
       "properties": {
         "voiceAgent.insert": {
           "type": "string",
-          "enum": ["chat", "editor", "clipboard"],
+          "enum": [
+            "chat",
+            "editor",
+            "clipboard"
+          ],
           "enumDescriptions": [
             "Paste into the Copilot chat input (keeps what you already typed).",
             "Insert at the cursor of the active editor.",

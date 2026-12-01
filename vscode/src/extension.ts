@@ -12,6 +12,7 @@ import { appPaths, type AppPaths } from "../../src/core/paths.js"
 import { stopPlayback } from "../../src/core/playback.js"
 import { speakText } from "../../src/core/speech.js"
 import { latestCopilotAnswer } from "../../src/core/transcript.js"
+import { registerSettings } from "./settings.js"
 
 type Phase = "idle" | "preparing" | "recording" | "transcribing"
 
@@ -108,6 +109,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("voiceAgent.read", () => void readAloud()),
     vscode.commands.registerCommand("voiceAgent.stop", () => void stopSpeaking()),
   )
+
+  registerSettings(context)
 }
 
 export async function deactivate(): Promise<void> {
