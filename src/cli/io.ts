@@ -31,7 +31,13 @@ export function processIo(): Io {
 
   const iface = (): ReturnType<typeof createInterface> => {
     if (!reader) {
-      reader = createInterface({ input: process.stdin, terminal: Boolean(process.stdin.isTTY) })
+      // `output` is required in terminal mode: without it readline takes the
+      // terminal into raw mode and neither echoes keys nor recognises Enter.
+      reader = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+        terminal: Boolean(process.stdin.isTTY),
+      })
       reader.on("line", (line) => {
         if (waiter) {
           const resolve = waiter
