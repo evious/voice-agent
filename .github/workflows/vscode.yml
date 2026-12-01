@@ -29,6 +29,11 @@ jobs:
           cache: npm
           cache-dependency-path: vscode/package-lock.json
 
+      - name: Install core dependencies
+        # The extension bundles ../../src/core, which imports zod. esbuild
+        # resolves it from the repository root, so that tree must be installed.
+        run: npm ci
+
       - name: Build the VSIX
         working-directory: vscode
         run: |
