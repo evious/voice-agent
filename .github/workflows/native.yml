@@ -1,0 +1,140 @@
+name: Native binaries
+
+# transcribe.cpp publishes libraries and Python wheels, but no CLI, so the
+# Nemotron ASR engine needs one built here and attached to a GitHub release.
+# Pinned to a tag so the app can reference stable asset URLs and hashes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish the binaries under
+        default: native-transcribe-v0.5.2
+  push:
+    tags:
+      - "native-transcribe-*"
+
+permissions:
+  contents: write
+
+env:
+  TRANSCRIBE_TAG: v0.5.2
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  linux-x64:
+    # 22.04 on purpose: the binary only needs libc/libstdc++, but building on
+    # 24.04 would raise the glibc floor and break Ubuntu 22.04 users.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build transcribe-cli
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential
+          git clone --depth 1 --branch "$TRANSCRIBE_TAG" https://github.com/handy-computer/transcribe.cpp
+          cd transcribe.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DTRANSCRIBE_BUILD_TESTS=OFF \
+            -DTRANSCRIBE_BUILD_EXAMPLES=ON
+          cmake --build build -j"$(nproc)"
+          test -x build/bin/transcribe-cli
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar -czf dist/transcribe-cli-linux-x64.tar.gz -C transcribe.cpp/build/bin transcribe-cli
+          sha256sum dist/transcribe-cli-linux-x64.tar.gz | cut -d' ' -f1 > dist/transcribe-cli-linux-x64.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: dist/*
+
+  linux-arm64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build transcribe-cli
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake build-essential
+          git clone --depth 1 --branch "$TRANSCRIBE_TAG" https://github.com/handy-computer/transcribe.cpp
+          cd transcribe.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DTRANSCRIBE_BUILD_TESTS=OFF \
+            -DTRANSCRIBE_BUILD_EXAMPLES=ON
+          cmake --build build -j"$(nproc)"
+          test -x build/bin/transcribe-cli
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar -czf dist/transcribe-cli-linux-arm64.tar.gz -C transcribe.cpp/build/bin transcribe-cli
+          sha256sum dist/transcribe-cli-linux-arm64.tar.gz | cut -d' ' -f1 > dist/transcribe-cli-linux-arm64.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64
+          path: dist/*
+
+  windows-x64:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build transcribe-cli
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$TRANSCRIBE_TAG" https://github.com/handy-computer/transcribe.cpp
+          cd transcribe.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release \
+            -DTRANSCRIBE_BUILD_TESTS=OFF \
+            -DTRANSCRIBE_BUILD_EXAMPLES=ON \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build --config Release -j 4
+          ls build/bin
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $exe = Get-ChildItem -Path transcribe.cpp/build -Recurse -Filter transcribe-cli.exe | Select-Object -First 1
+          if (-not $exe) { throw "transcribe-cli.exe not found" }
+          Compress-Archive -Path $exe.FullName -DestinationPath dist/transcribe-cli-windows-x64.zip -Force
+          (Get-FileHash dist/transcribe-cli-windows-x64.zip -Algorithm SHA256).Hash.ToLower() | Set-Content dist/transcribe-cli-windows-x64.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*
+
+  release:
+    needs: [linux-x64, linux-arm64, windows-x64]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Show hashes
+        run: |
+          ls -l artifacts
+          cat artifacts/*.sha256
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.sha256 \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" artifacts/*.tar.gz artifacts/*.zip artifacts/*.sha256 \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "transcribe.cpp $TRANSCRIBE_TAG binaries" \
+              --notes "Prebuilt transcribe-cli for the Nemotron ASR engine, built from handy-computer/transcribe.cpp $TRANSCRIBE_TAG."
+          fi
