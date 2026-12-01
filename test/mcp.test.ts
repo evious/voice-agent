@@ -92,11 +92,20 @@ describe.skipIf(!built)("mcp server", () => {
     expect((report.paths as Record<string, unknown>).configFile).toContain(sandbox)
   })
 
-  it("starts playback without blocking and accepts a stop afterwards", async () => {
-    const spoken = await client.callTool({
+  it("starts playback without blocking and accepts a stop afterwards", async (context) => {
+    const spoken = (await client.callTool({
       name: "voice_speak",
       arguments: { text: "Hola, esto es una prueba.", voice: undefined },
-    })
+    })) as { isError?: boolean }
+
+    if (spoken.isError) {
+      const error = payload(spoken)
+      if (error.code === "NO_ENGINE" || error.code === "NO_VOICES") {
+        context.skip(`no TTS engine on this machine (${String(error.code)})`)
+        return
+      }
+      throw new Error(`voice_speak failed: ${JSON.stringify(error)}`)
+    }
 
     const started = payload(spoken)
     expect(started.playing).toBe(true)

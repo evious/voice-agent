@@ -21,9 +21,10 @@ function join(platform: NodeJS.Platform, ...parts: string[]): string {
 }
 
 /** XDG variables must be absolute; anything else is ignored (per XDG spec). */
-function absoluteOr(value: string | undefined, fallback: string): string {
+function absoluteOr(value: string | undefined, fallback: string, platform: NodeJS.Platform): string {
   const trimmed = value?.trim()
-  return trimmed && path.isAbsolute(trimmed) ? trimmed : fallback
+  const isAbsolute = platform === "win32" ? path.win32.isAbsolute : path.posix.isAbsolute
+  return trimmed && isAbsolute(trimmed) ? trimmed : fallback
 }
 
 /**
@@ -40,7 +41,10 @@ export function appPaths(
   tmpdir: string = os.tmpdir(),
 ): AppPaths {
   const override = env.VOICE_AGENT_HOME?.trim()
-  const base = override ? path.resolve(override) : undefined
+  // Resolve with the target platform's rules, not the host's: a POSIX path
+  // tested on a Windows host must stay "/tmp/..." (and vice versa).
+  const resolve = platform === "win32" ? path.win32.resolve : path.posix.resolve
+  const base = override ? resolve(override) : undefined
 
   let configDir: string
   let cacheDir: string
@@ -61,9 +65,9 @@ export function appPaths(
     cacheDir = join(platform, homedir, "Library", "Caches", APP_NAME)
     runtimeDir = join(platform, tmpdir, APP_NAME)
   } else {
-    configDir = join(platform, absoluteOr(env.XDG_CONFIG_HOME, join(platform, homedir, ".config")), APP_NAME)
-    cacheDir = join(platform, absoluteOr(env.XDG_CACHE_HOME, join(platform, homedir, ".cache")), APP_NAME)
-    runtimeDir = join(platform, absoluteOr(env.XDG_RUNTIME_DIR, tmpdir), APP_NAME)
+    configDir = join(platform, absoluteOr(env.XDG_CONFIG_HOME, join(platform, homedir, ".config"), platform), APP_NAME)
+    cacheDir = join(platform, absoluteOr(env.XDG_CACHE_HOME, join(platform, homedir, ".cache"), platform), APP_NAME)
+    runtimeDir = join(platform, absoluteOr(env.XDG_RUNTIME_DIR, tmpdir, platform), APP_NAME)
   }
 
   return {

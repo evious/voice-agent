@@ -33,6 +33,10 @@ jobs:
 
       - run: npm run build
 
+      - name: Install espeak-ng (Linux TTS)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y espeak-ng
+
       - run: npm test
 
       - name: Package contents
