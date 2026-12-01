@@ -1,41 +1,68 @@
-# Voice Agent (VS Code)
+# Voice Agent
 
-Two status-bar buttons backed by the local `voice-agent` core:
+Dictate into the Copilot chat and read answers aloud — locally, on your machine.
 
-- **Dictate** — records from the microphone; click again to stop and transcribe.
-  The text is pasted into the Copilot chat input (or the editor / clipboard, see
-  `voiceAgent.insert`). Recording does not depend on silence detection: you
-  start it and you stop it, which is what makes it usable in a noisy room.
-- **Read** — reads the last Copilot answer aloud with piper. Falls back to the
-  current selection if the answer cannot be read from the transcript.
+Two buttons in the status bar, no cloud in the middle:
 
-The first use asks before downloading what it needs: the dictation model
-(~65 MB with whisper, ~750 MB with Nemotron) and, for read-aloud, piper plus a
-voice (~90 MB). Everything is checksum-verified and resumed if interrupted.
+- **Dictate** — click, speak, click again. The transcription is pasted into the
+  Copilot chat input (or the editor / clipboard, your choice). There is no
+  silence detection: you decide when it ends, which is the only thing that
+  works in a noisy room.
+- **Read** — reads the last Copilot answer aloud with a neural local voice.
+  Falls back to the current selection if the answer cannot be read.
+- **Settings** (gear) — a panel with two tabs: the shared configuration
+  (language, engine, voice, rate, dictation engine, model, silence, insert) and
+  the status of the installed engines.
 
-The interface follows the editor language: Spanish and English today, English
-for everything else. When `language` is `auto` in the config, the voice and the
-transcription use the VS Code language instead of the operating system locale.
+## How it works
 
-## Configuration
+- **Dictation**: [whisper.cpp](https://github.com/ggerganov/whisper.cpp) by
+  default, or NVIDIA **Nemotron 3.5 ASR 0.6B** (faster, adds punctuation and
+  capitalization). Both run locally on the CPU.
+- **Read aloud**: [piper](https://github.com/rhasspy/piper) neural voices,
+  fully offline.
+- The first use asks before downloading what it needs: ~65 MB for whisper or
+  ~750 MB for Nemotron, ~90 MB for piper plus a voice. Everything is verified
+  against a pinned SHA-256 and resumes if the connection drops.
+- Configuration is shared with the `@evious/voice-agent` CLI and its MCP
+  server, so the buttons, the terminal and your agents all use the same
+  settings.
 
-Settings: `voiceAgent.insert` (`chat`, `editor`, `clipboard`).
+## Requirements
 
-Everything else lives in the shared `voice-agent` config:
+- VS Code 1.90 or newer.
+- Windows, Linux or WSL. On Linux, `ffmpeg` and `espeak-ng` are needed for the
+  system fallback voice; the extension tells you if something is missing.
+- Node 22+ in the extension host (bundled with recent VS Code).
 
-```bash
-voice-agent config set asr nemotron   # faster, punctuation, 750 MB model
-voice-agent config set voice es_MX-claude-high
-voice-agent config set language es
-```
+## Privacy
 
-## Development
+- Audio never leaves your computer. Transcription is local.
+- The only network access is downloading engines and models: GitHub releases
+  and Hugging Face, over HTTPS, with checksums.
+- No telemetry, no accounts, no analytics.
+- The extension does not record anything unless you press Dictate.
 
-```bash
-npm install
-npm run build      # bundles ../../src/core into out/extension.js
-npm run package    # -> voice-agent-0.2.0.vsix
-```
+## Settings
 
-Requirements: Node 22+ in the extension host. The core (whisper.cpp, piper,
-models) is downloaded on demand into the user's cache directory.
+| Setting | Values | Default |
+| --- | --- | --- |
+| `voiceAgent.insert` | `chat`, `editor`, `clipboard` | `chat` |
+
+Everything else lives in the shared config, editable from the panel:
+language, speech engine, voice, rate, skip code blocks, dictation engine,
+model, silence, maximum length and clipboard copy.
+
+## Commands
+
+- **Voice Agent: Dictate** — start/stop recording.
+- **Voice Agent: Read last answer aloud** — speak the last Copilot answer.
+- **Voice Agent: Stop speaking**.
+- **Voice Agent: Settings**.
+
+## Related
+
+- CLI and MCP server: [`@evious/voice-agent`](https://www.npmjs.com/package/@evious/voice-agent)
+- Source, issues and docs: [github.com/evious/voice-agent](https://github.com/evious/voice-agent)
+
+MIT licensed.
