@@ -13,6 +13,8 @@ export interface SpeakOptions {
   rate?: number
   skipCode?: boolean
   noDownload?: boolean
+  /** Force a language (the extension passes the editor's language). */
+  language?: string
   onProgress?: (message: string) => void
 }
 
@@ -43,6 +45,7 @@ export async function speakText(paths: AppPaths, options: SpeakOptions): Promise
     ...(options.rate === undefined ? {} : { rate: options.rate }),
     ...(options.skipCode === undefined ? {} : { skipCode: options.skipCode }),
     ...(options.noDownload === undefined ? {} : { noDownload: options.noDownload }),
+    ...(options.language === undefined ? {} : { language: options.language }),
     ...(options.onProgress === undefined ? {} : { onProgress: options.onProgress }),
   })
 

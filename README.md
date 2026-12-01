@@ -40,6 +40,11 @@ server is next.
 - **$(unmute) Leer** — read the last Copilot answer (falls back to the
   selection) with piper.
 
+Label language follows the editor: Spanish and English. On first use it asks
+before downloading the engine (whisper ~65 MB or Nemotron ~750 MB) and piper
+with a voice (~90 MB). When `language` is `auto`, both use the VS Code language
+rather than the OS locale.
+
 Dictated text goes where `voiceAgent.insert` says: `chat` (default), `editor`
 or `clipboard`. In `chat` mode it focuses the chat input and pastes, so it
 does not overwrite what you already typed.

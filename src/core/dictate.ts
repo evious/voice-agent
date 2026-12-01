@@ -35,6 +35,8 @@ export interface DictateOptions {
   modelId?: string
   /** Speech-to-text engine; defaults to the config. */
   asr?: "whisper" | "nemotron"
+  /** Override the config's endpointing; 0 = push-to-talk (the caller stops). */
+  silenceMs?: number
   /** Copy the result to the clipboard. Defaults to the config (`insert: copy`). */
   copy?: boolean
   /** Never download anything; fail with a clear error instead. */
@@ -104,7 +106,7 @@ export async function dictate(options: DictateOptions, paths: AppPaths): Promise
     maxSeconds,
     backend: source.backend,
     device: source.device,
-    silenceMs: config.silenceMs,
+    silenceMs: options.silenceMs ?? config.silenceMs,
   })
 
   options.onRecordingStart?.()

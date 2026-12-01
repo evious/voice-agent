@@ -49,6 +49,8 @@ export interface SynthesizeInput {
   skipCode?: boolean
   /** Never download piper or a voice; fail/hint instead. */
   noDownload?: boolean
+  /** Force a language instead of resolving it from config/locale. */
+  language?: string
   onProgress?: (message: string) => void
 }
 
@@ -106,7 +108,7 @@ export async function synthesizeText(
     })
   }
 
-  const language = await resolveSpeechLanguage(adapter, input.config)
+  const language = input.language ?? (await resolveSpeechLanguage(adapter, input.config))
   const downloadsAllowed =
     input.noDownload !== true && process.env.VOICE_AGENT_NO_DOWNLOAD !== "1"
 
