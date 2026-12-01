@@ -1,6 +1,6 @@
 {
   "name": "@evious/voice-agent",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "Local voice dictation and read-aloud for AI coding agents. CLI + MCP server, no cloud by default.",
   "keywords": [
     "voice",
