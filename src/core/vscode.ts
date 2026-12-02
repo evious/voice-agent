@@ -11,14 +11,14 @@ import type { AppPaths } from "./paths.js"
  * its own `vscode-v*` release, so `setup` can install it with one command and
  * a pinned hash.
  */
-export const VSCODE_EXTENSION_VERSION = "0.4.2"
+export const VSCODE_EXTENSION_VERSION = "0.5.0"
 export const VSCODE_RELEASE_TAG = `vscode-v${VSCODE_EXTENSION_VERSION}`
 export const VSIX_FILE = `local-voice-agent-${VSCODE_EXTENSION_VERSION}.vsix`
 export const VSIX_URL = `https://github.com/evious/voice-agent/releases/download/${VSCODE_RELEASE_TAG}/${VSIX_FILE}`
 
 /** Filled from the published release; verified before installing. */
-export const VSIX_BYTES = 156_707
-export const VSIX_SHA256 = "d177ff78d14b81b5c2b0f0201d27e383c4cf86b27eff9de721c08d407e800a96"
+export const VSIX_BYTES = 157_646
+export const VSIX_SHA256 = "906aad55921100d4b5cdb974b18d5f8f81071957cc0f81b49418e927dc9408c4"
 
 /**
  * Where the `code` CLI usually lives. Windows has no `code` on PATH for most
