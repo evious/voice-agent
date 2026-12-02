@@ -1,0 +1,8 @@
+{
+  "voiceAgent.dictate.title": "Dictar",
+  "voiceAgent.read.title": "Read last answer aloud",
+  "voiceAgent.stop.title": "Detener la lectura",
+  "voiceAgent.settings.title": "Ajustes",
+  "voiceAgent.insert.description": "Where dictated text goes.",
+  "voiceAgent.agent.description": "Agent whose chat the Read and Dictate buttons target."
+}

@@ -1,0 +1,8 @@
+{
+  "voiceAgent.dictate.title": "音声入力",
+  "voiceAgent.read.title": "Read last answer aloud",
+  "voiceAgent.stop.title": "読み上げを停止",
+  "voiceAgent.settings.title": "設定",
+  "voiceAgent.insert.description": "Where dictated text goes.",
+  "voiceAgent.agent.description": "Agent whose chat the Read and Dictate buttons target."
+}

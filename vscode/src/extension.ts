@@ -39,52 +39,6 @@ interface Strings {
   cancel: string
 }
 
-const ES: Strings = {
-  dictate: "$(mic) Dictar",
-  dictateTooltip: "Grabar y pegar la transcripción",
-  stopDictate: "$(stop) Parar dictado",
-  stopDictateTooltip: "Parar y transcribir",
-  read: "$(unmute) Leer",
-  readTooltip: "Leer la última respuesta de Copilot en voz alta",
-  stopRead: "$(stop) Parar lectura",
-  stopReadTooltip: "Detener la lectura",
-  preparing: "Preparando…",
-  transcribing: "Transcribiendo…",
-  copied: "texto copiado al portapapeles",
-  noSpeech: "no se reconoció nada",
-  noAnswer: "no encuentro la última respuesta. Selecciona un texto y vuelve a intentarlo.",
-  codexClipboard: "Codex no permite insertar en su chat; texto copiado al portapapeles.",
-  installWhisper: "el modelo de dictado (unos 65 MB)",
-  installNemotron: "el motor y el modelo de Nemotron (unos 750 MB)",
-  installQuestion: (what) => `Faltan ${what}. ¿Descargarlos ahora?`,
-  install: "Descargar",
-  cancel: "Cancelar",
-}
-
-const EN: Strings = {
-  dictate: "$(mic) Dictate",
-  dictateTooltip: "Record and paste the transcription",
-  stopDictate: "$(stop) Stop dictation",
-  stopDictateTooltip: "Stop and transcribe",
-  read: "$(unmute) Read",
-  readTooltip: "Read the last Copilot answer aloud",
-  stopRead: "$(stop) Stop reading",
-  stopReadTooltip: "Stop speaking",
-  preparing: "Preparing…",
-  transcribing: "Transcribing…",
-  copied: "text copied to the clipboard",
-  noSpeech: "no speech was recognised",
-  noAnswer: "I cannot find the last answer. Select some text and try again.",
-  codexClipboard: "Codex has no chat insert API; the text was copied to the clipboard.",
-  installWhisper: "the dictation model (about 65 MB)",
-  installNemotron: "the Nemotron engine and model (about 750 MB)",
-  installQuestion: (what) => `${what.charAt(0).toUpperCase()}${what.slice(1)} is missing. Download it now?`,
-  install: "Download",
-  cancel: "Cancel",
-}
-
-const STRINGS: Record<string, Strings> = { es: ES, en: EN }
-
 let phase: Phase = "idle"
 let stopRequest: (() => void) | undefined
 let dictateItem: vscode.StatusBarItem
@@ -123,8 +77,29 @@ export async function deactivate(): Promise<void> {
 }
 
 function strings(): Strings {
-  const base = (vscode.env.language || "en").split(/[-_]/)[0] ?? "en"
-  return STRINGS[base] ?? EN
+  const t = vscode.l10n.t
+
+  return {
+    dictate: t("Dictate"),
+    dictateTooltip: t("Record and paste the transcription"),
+    stopDictate: t("Stop dictation"),
+    stopDictateTooltip: t("Stop and transcribe"),
+    read: t("Read"),
+    readTooltip: t("Read the last answer aloud"),
+    stopRead: t("Stop reading"),
+    stopReadTooltip: t("Stop speaking"),
+    preparing: t("Preparing…"),
+    transcribing: t("Transcribing…"),
+    copied: t("text copied to the clipboard"),
+    noSpeech: t("no speech was recognised"),
+    noAnswer: t("I cannot find the last answer. Select some text and try again."),
+    codexClipboard: t("Codex has no chat insert API; the text was copied to the clipboard."),
+    installWhisper: t("the dictation model (about 65 MB)"),
+    installNemotron: t("the Nemotron engine and model (about 750 MB)"),
+    installQuestion: (what) => t("{0} is missing. Download it now?", what),
+    install: t("Download"),
+    cancel: t("Cancel"),
+  }
 }
 
 function setIdle(s: Strings): void {

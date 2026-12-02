@@ -2,7 +2,7 @@
   "name": "local-voice-agent",
   "displayName": "Voice Agent Local",
   "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "evious",
   "license": "MIT",
   "icon": "icon.png",
@@ -38,25 +38,25 @@
     "commands": [
       {
         "command": "voiceAgent.dictate",
-        "title": "Dictate",
+        "title": "%voiceAgent.dictate.title%",
         "category": "Voice Agent",
         "icon": "$(mic)"
       },
       {
         "command": "voiceAgent.read",
-        "title": "Read last answer aloud",
+        "title": "%voiceAgent.read.title%",
         "category": "Voice Agent",
         "icon": "$(unmute)"
       },
       {
         "command": "voiceAgent.stop",
-        "title": "Stop speaking",
+        "title": "%voiceAgent.stop.title%",
         "category": "Voice Agent",
         "icon": "$(stop)"
       },
       {
         "command": "voiceAgent.settings",
-        "title": "Settings",
+        "title": "%voiceAgent.settings.title%",
         "category": "Voice Agent",
         "icon": "$(settings-gear)"
       }
@@ -77,7 +77,7 @@
             "Only copy to the clipboard."
           ],
           "default": "chat",
-          "description": "Where dictated text goes."
+          "description": "%voiceAgent.insert.description%"
         },
         "voiceAgent.agent": {
           "type": "string",
@@ -92,15 +92,16 @@
             "Read the last OpenAI Codex answer; dictation goes to the clipboard."
           ],
           "default": "auto",
-          "description": "Agent whose chat the Read and Dictate buttons target."
+          "description": "%voiceAgent.agent.description%"
         }
       }
     }
   },
   "scripts": {
-    "build": "node esbuild.mjs",
+    "build": "node scripts/check-l10n.mjs && node esbuild.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository"
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository",
+    "check:l10n": "node scripts/check-l10n.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -108,5 +109,6 @@
     "@vscode/vsce": "^3.2.1",
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0"
-  }
+  },
+  "l10n": "./l10n"
 }

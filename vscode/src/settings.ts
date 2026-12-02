@@ -33,72 +33,39 @@ interface PanelState {
   strings: Record<string, string>
 }
 
-const LABELS = {
-  es: {
-    title: "Voice Agent",
-    settings: "Ajustes",
-    status: "Estado",
-    language: "Idioma",
-    engine: "Motor de voz",
-    voice: "Voz",
-    rate: "Velocidad",
-    skipCode: "Saltar bloques de código",
-    asr: "Motor de dictado",
-    model: "Modelo de dictado",
-    silenceMs: "Silencio para cortar (0 = manual)",
-    maxSeconds: "Duración máxima",
-    insert: "Insertar en",
-    copy: "Copiar al portapapeles",
-    save: "Guardar",
-    reload: "Recargar",
-    test: "Probar voz",
-    install: "Instalar lo que falte",
-    openConfig: "Abrir config.json",
-    saved: "Guardado",
-    testHint: "Hablando con la configuración actual…",
-    whisper: "whisper (descarga pequeña)",
-    nemotron: "nemotron (750 MB, puntuación nativa)",
-    piper: "piper (neural, local)",
-    system: "voz del sistema",
-    auto: "auto (piper si está instalado)",
-    installed: "instalado",
-    missing: "no descargado",
-  },
-  en: {
-    title: "Voice Agent",
-    settings: "Settings",
-    status: "Status",
-    language: "Language",
-    engine: "Speech engine",
-    voice: "Voice",
-    rate: "Rate",
-    skipCode: "Skip code blocks",
-    asr: "Dictation engine",
-    model: "Dictation model",
-    silenceMs: "Silence to stop (0 = manual)",
-    maxSeconds: "Maximum length",
-    insert: "Insert into",
-    copy: "Copy to clipboard",
-    save: "Save",
-    reload: "Reload",
-    test: "Test voice",
-    install: "Install missing",
-    openConfig: "Open config.json",
-    saved: "Saved",
-    testHint: "Speaking with the current settings…",
-    whisper: "whisper (small download)",
-    nemotron: "nemotron (750 MB, native punctuation)",
-    piper: "piper (neural, local)",
-    system: "system voice",
-    auto: "auto (piper when installed)",
-    installed: "installed",
-    missing: "not downloaded",
-  },
-}
-
 function labels(): Record<string, string> {
-  const base = (vscode.env.language || "en").split(/[-_]/)[0] ?? "en"
-  return base === "es" ? LABELS.es : LABELS.en
+  const t = vscode.l10n.t
+
+  return {
+    title: "Voice Agent",
+    settings: t("Settings"),
+    status: t("Status"),
+    language: t("Language"),
+    engine: t("Speech engine"),
+    voice: t("Voice"),
+    rate: t("Rate"),
+    skipCode: t("Skip code blocks"),
+    asr: t("Dictation engine"),
+    model: t("Model"),
+    silenceMs: t("Silence to stop (0 = manual)"),
+    maxSeconds: t("Maximum length"),
+    insert: t("Insert into"),
+    copy: t("Copy to clipboard"),
+    save: t("Save"),
+    reload: t("Reload"),
+    test: t("Test voice"),
+    install: t("Install missing"),
+    openConfig: t("Open config.json"),
+    saved: t("Saved"),
+    testHint: t("Speaking with the current settings…"),
+    whisper: t("whisper (small download)"),
+    nemotron: t("nemotron (750 MB, native punctuation)"),
+    piper: t("piper (neural, local)"),
+    system: t("system voice"),
+    auto: t("auto (piper when installed)"),
+    installed: t("installed"),
+    missing: t("not downloaded"),
+  }
 }
 
 async function collectState(paths: ReturnType<typeof appPaths>): Promise<PanelState> {
@@ -218,7 +185,7 @@ function renderHtml(webview: vscode.Webview, state: PanelState): string {
   </div>
   <div class="row"><label>${escapeHtml(t.voice ?? "")}</label>
     <select id="voice">
-      ${options([["", "(default)"] as [string, string], ...state.voices.map((voice) => [voice.id, `${voice.name} (${voice.language})`] as [string, string])], state.config.voice ?? "")}
+      ${options([["", t["(default)"] ?? "(default)"] as [string, string], ...state.voices.map((voice) => [voice.id, `${voice.name} (${voice.language})`] as [string, string])], state.config.voice ?? "")}
     </select>
   </div>
   <div class="row"><label>${escapeHtml(t.rate ?? "")}</label>
@@ -392,9 +359,7 @@ export function registerSettings(context: vscode.ExtensionContext): void {
         if (payload.type === "test") {
           const config = await loadConfig(paths)
           panel?.webview.postMessage({ type: "message", text: labels().testHint ?? "" })
-          const sample =
-            config.language === "es" ? "Hola, esta es la voz configurada." : "Hello, this is the configured voice."
-          await speakText(paths, { text: sample })
+          await speakText(paths, { text: sampleFor(config.language) })
           return
         }
       } catch (error) {
@@ -411,6 +376,23 @@ export function registerSettings(context: vscode.ExtensionContext): void {
   gear.command = "voiceAgent.settings"
   gear.show()
   context.subscriptions.push(gear)
+}
+
+const SAMPLES: Record<string, string> = {
+  es: "Hola, esta es la voz configurada.",
+  en: "Hello, this is the configured voice.",
+  fr: "Bonjour, voici la voix configurée.",
+  de: "Hallo, das ist die konfigurierte Stimme.",
+  it: "Ciao, questa è la voce configurata.",
+  pt: "Olá, esta é a voz configurada.",
+  ru: "Привет, это настроенный голос.",
+  zh: "你好，这是配置的语音。",
+  ja: "こんにちは、これは設定された音声です。",
+}
+
+function sampleFor(language: string): string {
+  const base = language === "auto" ? (vscode.env.language.split(/[-_]/)[0] ?? "en") : language
+  return SAMPLES[base] ?? SAMPLES.en ?? "Hello."
 }
 
 async function installMissing(  paths: ReturnType<typeof appPaths>,
