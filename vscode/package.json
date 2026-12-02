@@ -2,7 +2,7 @@
   "name": "local-voice-agent",
   "displayName": "Voice Agent Local",
   "description": "Dictate into the chat and read answers aloud, locally, with piper and whisper.cpp.",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "publisher": "evious",
   "license": "MIT",
   "icon": "icon.png",
@@ -78,6 +78,21 @@
           ],
           "default": "chat",
           "description": "Where dictated text goes."
+        },
+        "voiceAgent.agent": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "copilot",
+            "codex"
+          ],
+          "enumDescriptions": [
+            "Use whichever agent you talked to last.",
+            "Read the last GitHub Copilot answer and paste into its chat.",
+            "Read the last OpenAI Codex answer; dictation goes to the clipboard."
+          ],
+          "default": "auto",
+          "description": "Agent whose chat the Read and Dictate buttons target."
         }
       }
     }

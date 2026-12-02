@@ -35,7 +35,12 @@ export function parseTranscript(raw: string): string[] {
   return messages
 }
 
-async function newestTranscript(storageRoot: string): Promise<string | undefined> {
+export interface TranscriptAnswer {
+  text: string
+  updatedAt: number
+}
+
+async function newestTranscript(storageRoot: string): Promise<{ file: string; mtime: number } | undefined> {
   let entries
   try {
     entries = await readdir(storageRoot, { withFileTypes: true })
@@ -68,17 +73,25 @@ async function newestTranscript(storageRoot: string): Promise<string | undefined
     }
   }
 
-  return newest?.file
+  return newest
+}
+
+/** Last answer plus when it was written, so callers can compare agents. */
+export async function latestCopilotAnswerEntry(
+  userDir: string,
+): Promise<TranscriptAnswer | undefined> {
+  const newest = await newestTranscript(path.join(userDir, "workspaceStorage"))
+  if (!newest) return undefined
+
+  try {
+    const text = parseTranscript(await readFile(newest.file, "utf8")).at(-1)
+    return text ? { text, updatedAt: newest.mtime } : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Last answer in the most recently updated chat session, if any. */
 export async function latestCopilotAnswer(userDir: string): Promise<string | undefined> {
-  const file = await newestTranscript(path.join(userDir, "workspaceStorage"))
-  if (!file) return undefined
-
-  try {
-    return parseTranscript(await readFile(file, "utf8")).at(-1)
-  } catch {
-    return undefined
-  }
+  return (await latestCopilotAnswerEntry(userDir))?.text
 }

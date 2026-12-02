@@ -36,6 +36,7 @@ import {
   resolveUserMcpPath,
   voiceAgentMcpServer,
 } from "../core/vscode.js"
+import { codexHome, ensureCodexMcpConfig } from "../core/codex.js"
 import { hasFlag, type ParsedArgs } from "./args.js"
 import type { Io } from "./io.js"
 
@@ -46,11 +47,11 @@ import type { Io } from "./io.js"
  */
 export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
   const target = args.positionals[0] ?? "vscode"
-  if (target !== "vscode") {
+  if (target !== "vscode" && target !== "codex") {
     throw new VoiceError({
       code: "CONFIG",
       message: `Unknown setup target "${target}".`,
-      nextStep: "Only `voice-agent setup vscode` is available in this version.",
+      nextStep: "Use `voice-agent setup vscode` or `voice-agent setup codex`.",
     })
   }
 
@@ -76,14 +77,20 @@ export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
   const voice = piperVoiceForLanguage(language)
   if (!hasPiperVoice && voice) plan.push(`piper + ${voice.id} (~90 MB)`)
 
-  const cli = await findCodeCli(process.platform, io.env)
-  const mcpPath = await resolveUserMcpPath()
-  plan.push(cli ? `VS Code extension (${VSIX_FILE})` : `VS Code extension (${VSIX_FILE}, manual: code CLI not found)`)
-  plan.push(
-    mcpPath
-      ? `MCP server for Copilot in ${mcpPath}`
-      : "MCP server (VS Code user profile not found; open VS Code once and rerun)",
-  )
+  const cli = target === "vscode" ? await findCodeCli(process.platform, io.env) : undefined
+  const mcpPath = target === "vscode" ? await resolveUserMcpPath() : undefined
+  const codex = target === "codex" ? await ensureCodexMcpConfig(codexHome(), { dryRun: true }) : undefined
+
+  if (target === "vscode") {
+    plan.push(cli ? `VS Code extension (${VSIX_FILE})` : `VS Code extension (${VSIX_FILE}, manual: code CLI not found)`)
+    plan.push(
+      mcpPath
+        ? `MCP server for Copilot in ${mcpPath}`
+        : "MCP server (VS Code user profile not found; open VS Code once and rerun)",
+    )
+  } else {
+    plan.push(`MCP server for Codex in ${codex?.path ?? codexHome()}`)
+  }
 
   io.out(`voice-agent setup (${language})\n\n`)
   for (const item of plan) io.out(`  - ${item}\n`)
@@ -120,6 +127,17 @@ export async function runSetup(args: ParsedArgs, io: Io): Promise<number> {
     }
   } finally {
     finishProgress()
+  }
+
+  if (target === "codex") {
+    const result = await ensureCodexMcpConfig(codexHome())
+    if (result.changed) {
+      io.out(`Codex MCP server registered in ${result.path}${result.backup === undefined ? "" : ` (backup: ${result.backup})`}\n`)
+    } else {
+      io.out(`Codex MCP server already configured in ${result.path}\n`)
+    }
+    io.out("\nready. Restart Codex to load the server.\n")
+    return 0
   }
 
   const vsix = await downloadVsix(paths, io, progress)

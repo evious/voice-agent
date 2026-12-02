@@ -8,8 +8,9 @@ Two buttons in the status bar, no cloud in the middle:
   Copilot chat input (or the editor / clipboard, your choice). There is no
   silence detection: you decide when it ends, which is the only thing that
   works in a noisy room.
-- **Read** — reads the last Copilot answer aloud with a neural local voice.
-  Falls back to the current selection if the answer cannot be read.
+- **Read** — reads the last answer aloud with a neural local voice: from
+  GitHub Copilot or OpenAI Codex, whichever you used last. Falls back to the
+  current selection if nothing is found.
 - **Settings** (gear) — a panel with two tabs: the shared configuration
   (language, engine, voice, rate, dictation engine, model, silence, insert) and
   the status of the installed engines.
@@ -48,6 +49,11 @@ Two buttons in the status bar, no cloud in the middle:
 | Setting | Values | Default |
 | --- | --- | --- |
 | `voiceAgent.insert` | `chat`, `editor`, `clipboard` | `chat` |
+| `voiceAgent.agent` | `auto`, `copilot`, `codex` | `auto` |
+
+With Codex, the Read button reads the last Codex answer. Dictation goes to the
+clipboard because Codex offers no API to prefill its chat; the reliable path
+there is to let Codex call the `voice_dictate` MCP tool.
 
 Everything else lives in the shared config, editable from the panel:
 language, speech engine, voice, rate, skip code blocks, dictation engine,

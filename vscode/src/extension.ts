@@ -11,7 +11,8 @@ import { isNemotronInstalled, isNemotronModelInstalled } from "../../src/core/ne
 import { appPaths, type AppPaths } from "../../src/core/paths.js"
 import { stopPlayback } from "../../src/core/playback.js"
 import { speakText } from "../../src/core/speech.js"
-import { latestCopilotAnswer } from "../../src/core/transcript.js"
+import { latestCopilotAnswerEntry } from "../../src/core/transcript.js"
+import { codexHome, latestCodexAnswer } from "../../src/core/codex.js"
 import { registerSettings } from "./settings.js"
 
 type Phase = "idle" | "preparing" | "recording" | "transcribing"
@@ -30,6 +31,7 @@ interface Strings {
   copied: string
   noSpeech: string
   noAnswer: string
+  codexClipboard: string
   installWhisper: string
   installNemotron: string
   installQuestion: (what: string) => string
@@ -51,6 +53,7 @@ const ES: Strings = {
   copied: "texto copiado al portapapeles",
   noSpeech: "no se reconoció nada",
   noAnswer: "no encuentro la última respuesta. Selecciona un texto y vuelve a intentarlo.",
+  codexClipboard: "Codex no permite insertar en su chat; texto copiado al portapapeles.",
   installWhisper: "el modelo de dictado (unos 65 MB)",
   installNemotron: "el motor y el modelo de Nemotron (unos 750 MB)",
   installQuestion: (what) => `Faltan ${what}. ¿Descargarlos ahora?`,
@@ -72,6 +75,7 @@ const EN: Strings = {
   copied: "text copied to the clipboard",
   noSpeech: "no speech was recognised",
   noAnswer: "I cannot find the last answer. Select some text and try again.",
+  codexClipboard: "Codex has no chat insert API; the text was copied to the clipboard.",
   installWhisper: "the dictation model (about 65 MB)",
   installNemotron: "the Nemotron engine and model (about 750 MB)",
   installQuestion: (what) => `${what.charAt(0).toUpperCase()}${what.slice(1)} is missing. Download it now?`,
@@ -248,6 +252,17 @@ async function insertText(text: string, s: Strings): Promise<void> {
   }
 
   if (mode === "chat") {
+    const userDir = extensionContext
+      ? path.dirname(path.dirname(extensionContext.globalStorageUri.fsPath))
+      : undefined
+    const agent = await activeAgent(userDir)
+
+    if (agent === "codex") {
+      await vscode.env.clipboard.writeText(text)
+      void vscode.window.showInformationMessage(`Voice Agent: ${s.codexClipboard}`)
+      return
+    }
+
     try {
       // `chat.open` with a query writes into the chat input directly. It does
       // not depend on focus and can never land in the editor, unlike
@@ -320,22 +335,50 @@ async function stopSpeaking(): Promise<void> {
   readItem.command = "voiceAgent.read"
 }
 
+type Agent = "auto" | "copilot" | "codex"
+
+function agentSetting(): Agent {
+  return vscode.workspace.getConfiguration("voiceAgent").get<Agent>("agent", "auto")
+}
+
+/** Which agent the user touched last, used by "auto". */
+async function activeAgent(userDir: string | undefined): Promise<"copilot" | "codex"> {
+  const configured = agentSetting()
+  if (configured === "copilot") return "copilot"
+  if (configured === "codex") return "codex"
+
+  const codex = await latestCodexAnswer()
+  const copilot = userDir ? await latestCopilotAnswerEntry(userDir) : undefined
+
+  if (codex && copilot) return codex.updatedAt > copilot.updatedAt ? "codex" : "copilot"
+  if (codex) return "codex"
+  return "copilot"
+}
+
 /**
- * The last answer, from Copilot's own transcript.
+ * Last answer, from the agent the user is talking to.
  *
- * `workbench.action.chat.copyFinalResponse` only works when a response is
- * focused, which is why it is only the fallback.
+ * Codex keeps a `task_complete` event with the full message in every rollout;
+ * Copilot keeps a transcript per workspace. `auto` picks the newest one.
  */
 async function lastChatResponse(): Promise<string | undefined> {
-  const context = extensionContext
-  if (context) {
-    const userDir = path.dirname(path.dirname(context.globalStorageUri.fsPath))
-    const fromTranscript = await latestCopilotAnswer(userDir)
-    if (fromTranscript) return fromTranscript
-  }
+  const userDir = extensionContext
+    ? path.dirname(path.dirname(extensionContext.globalStorageUri.fsPath))
+    : undefined
 
-  const copied = await copyFinalResponse()
-  if (copied) return copied
+  const agent = await activeAgent(userDir)
+  const codex = await latestCodexAnswer()
+  const copilot = userDir ? await latestCopilotAnswerEntry(userDir) : undefined
+
+  if (agent === "codex") {
+    if (codex) return codex.text
+    if (copilot) return copilot.text
+  } else {
+    if (copilot) return copilot.text
+    const copied = await copyFinalResponse()
+    if (copied) return copied
+    if (codex) return codex.text
+  }
 
   return undefined
 }
