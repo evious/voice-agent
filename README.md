@@ -248,3 +248,8 @@ CI runs the same steps on Ubuntu and Windows with Node 22 and 24.
 ## License
 
 MIT
+
+---
+
+[![M8ven](https://m8ven.ai/badge/mcp/evious-voice-agent-4pxtpd?v=b173f49876e1411d92ed87964392f541&variant=verified)](https://m8ven.ai/mcp/evious-voice-agent)
+
