@@ -64,6 +64,12 @@ server.registerTool(
       "says they will speak their next message, or asks you to listen. Recording stops after about a second " +
       "of silence or when maxSeconds is reached, so say something short first: the call blocks until then. " +
       "Returns {\"text\": \"...\"}; an empty text with empty=true means nothing was heard (not an error).",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       language: z
         .string()
@@ -136,6 +142,12 @@ server.registerTool(
       "so you can call voice_stop later to interrupt it. Use it when the user asks you to read the last " +
       "answer, read something aloud, or speak a paragraph. The first call on a machine may download the " +
       "neural piper voice (~90 MB), which can take a minute. Markdown and code fences are removed by default.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       text: z.string().min(1).describe("The text to read aloud."),
       voice: z
@@ -194,6 +206,12 @@ server.registerTool(
     title: "Stop speaking",
     description:
       "Stop the active read-aloud playback. Safe to call when nothing is playing: it returns stopped=false.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {},
   },
   async () => {
@@ -216,6 +234,12 @@ server.registerTool(
       "Report which speech engines, voices and dictation models are installed, plus the config and cache " +
       "paths. Use it when the user asks whether voice works, or after a voice tool fails, to get actionable " +
       "next steps instead of guessing.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {},
   },
   async () => {
@@ -235,6 +259,12 @@ server.registerTool(
     description:
       "Return the current voice-agent configuration: language, speech engine, voice, dictation model, rate " +
       "and whether code blocks are skipped.",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {},
   },
   async () => {
@@ -255,6 +285,12 @@ server.registerTool(
       "are kept. Use it when the user asks to configure the voice: change language, speech engine, voice, " +
       "dictation model (base-q5_1 / small-q5_1 / tiny-q5_1), dictation engine (asr: whisper or nemotron), " +
       "rate or skipCode. Returns the full configuration.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       language: z.string().optional().describe("'auto' or a base language such as 'es'."),
       engine: z.enum(["auto", "system", "piper", "edge"]).optional(),
@@ -302,6 +338,12 @@ server.registerTool(
       "pinned checksum and downloads resume, so an interrupted call is safe to retry. Use it when the user " +
       "asks for a voice or model that is not installed yet; afterwards call voice_config_set to select it. " +
       "This can take a minute on a slow connection.",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     inputSchema: {
       voice: z
         .string()

@@ -130,6 +130,30 @@ describe.skipIf(!built)("mcp server", () => {
     expect(payload(read).asr).toBe("nemotron")
   })
 
+  it("declares all four safety hints on every tool", async () => {
+    const { tools } = await client.listTools()
+    const hints = ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"] as const
+
+    for (const tool of tools) {
+      const annotations = tool.annotations as Record<string, unknown> | undefined
+      expect(annotations, tool.name).toBeDefined()
+      for (const hint of hints) {
+        expect(typeof annotations?.[hint], `${tool.name}.${hint}`).toBe("boolean")
+      }
+    }
+
+    const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]))
+    const annotationsOf = (name: string): Record<string, unknown> =>
+      (byName[name]?.annotations ?? {}) as Record<string, unknown>
+
+    expect(annotationsOf("voice_doctor").readOnlyHint).toBe(true)
+    expect(annotationsOf("voice_config_get").readOnlyHint).toBe(true)
+    expect(annotationsOf("voice_dictate").readOnlyHint).toBe(false)
+    expect(annotationsOf("voice_stop").idempotentHint).toBe(true)
+    expect(annotationsOf("voice_install").openWorldHint).toBe(true)
+    expect(annotationsOf("voice_install").destructiveHint).toBe(false)
+  })
+
   it("fails with an actionable error when the dictation engine is missing", async () => {
     const result = (await client.callTool({
       name: "voice_dictate",
